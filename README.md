@@ -3,7 +3,7 @@
 A two-player confidential cut-and-choose game on [Zama FHEVM](https://docs.zama.org/protocol), built for the Zama Mainnet Season 5 Confidential Gaming contest.
 
 - Contract (Sepolia): `<CONTRACT_ADDRESS>`
-- Live demo: <DEMO_URL>
+- Live demo: https://saylool.github.io/blind-cut/
 
 ## What it is
 
@@ -64,6 +64,10 @@ cd app && npm run build   # outputs app/dist, base path /blind-cut/
 ```
 
 `app/dist` is fully static and can be served from GitHub Pages at https://saylool.github.io/blind-cut/.
+
+## Deploy demo
+
+The demo is served by GitHub Pages from the `gh-pages` branch (orphan, contains only the built `app/dist` plus `.nojekyll`). To refresh it: `cd app && npm run build`, then commit the contents of `app/dist` to `gh-pages` (for example from a temporary `git worktree`) and push.
 
 ## Gas and HCU
 
