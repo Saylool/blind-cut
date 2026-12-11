@@ -6,9 +6,10 @@ import react from "@vitejs/plugin-react";
 // those URLs valid in dev; Rollup copies the .wasm files as assets in build.
 // @fhevm/mock-utils (local mode only) imports "@zama-fhe/relayer-sdk/node";
 // we alias it to the browser build, which exports the same classes.
-export default defineConfig(({ command }) => ({
-  // GitHub Pages serves the build at https://saylool.github.io/blind-cut/.
-  base: command === "build" ? "/blind-cut/" : "/",
+export default defineConfig(({ command, isPreview }) => ({
+  // GitHub Pages serves the build at https://saylool.github.io/blind-cut/; `vite preview`
+  // serves the same build under the same base so local e2e runs exercise the real paths.
+  base: command === "build" || isPreview ? "/blind-cut/" : "/",
   plugins: [react()],
   resolve: {
     alias: {

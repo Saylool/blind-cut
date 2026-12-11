@@ -36,7 +36,7 @@ function writeMatchParam(id: bigint | null) {
 }
 
 const ERROR_TEXT: Record<string, string> = {
-  TurnExpired: "Too late: the deadline for this phase has passed. Use \u201cClaim timeout\u201d to close it.",
+  TurnExpired: "Too late: the deadline for this phase has passed. The waiting player can now claim the timeout.",
   TimeoutNotReached: "The deadline has not passed yet, so there is no timeout to claim.",
   WrongPlayer: "This wallet is not allowed to make this move.",
   WrongPhase: "The match has already moved to another phase. The view will refresh.",
@@ -106,6 +106,9 @@ export function useGame() {
   const [peeks, setPeeks] = useState<PeekLog[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Wallet/connection problems are a state of the page, not an error banner.
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   // Deadlines are compared against block time. chainOffset tracks how far the chain clock
   // runs ahead of the wall clock (e.g. evm_increaseTime on the local node; ~0 on Sepolia).
@@ -154,11 +157,26 @@ export function useGame() {
     [],
   );
 
-  const doConnect = useCallback(() => run("Connect wallet", async () => setSession(await connect())), [run]);
+  const doConnect = useCallback(async () => {
+    setConnecting(true);
+    setConnectError(null);
+    try {
+      setSession(await connect());
+    } catch (e) {
+      const err = e as { shortMessage?: string; message?: string };
+      setConnectError(err.shortMessage ?? err.message ?? String(e));
+    } finally {
+      setConnecting(false);
+    }
+  }, []);
 
-  // auto-connect in local mode (dev accounts are unlocked on the node)
+  // auto-connect once in local mode (dev accounts are unlocked on the node)
+  const autoTried = useRef(false);
   useEffect(() => {
-    if (config.mode === "local" && !session) doConnect();
+    if (config.mode === "local" && !session && !autoTried.current) {
+      autoTried.current = true;
+      doConnect();
+    }
   }, [doConnect, session]);
 
   const refresh = useCallback(async () => {
@@ -209,7 +227,7 @@ export function useGame() {
 
   // ---------- actions ----------
   const createMatch = () =>
-    run("Create match", async () => {
+    run("Opening a table (createMatch)", async () => {
       const { id, rec } = await client!.createMatch(pushTx);
       pushTx(rec);
       setMatchId(id);
@@ -224,7 +242,7 @@ export function useGame() {
   };
 
   const joinMatch = (id: bigint) =>
-    run("Join & deal", async () => {
+    run("Joining and dealing (joinAndDeal)", async () => {
       openMatch(id);
       pushTx(await client!.joinAndDeal(id, pushTx));
       await refresh();
@@ -239,10 +257,10 @@ export function useGame() {
     writeMatchParam(null);
   };
 
-  const cancelMatch = () => run("Cancel match", async () => pushTx(await client!.cancelMatch(matchId!, pushTx)));
+  const cancelMatch = () => run("Cancelling the table (cancelMatch)", async () => pushTx(await client!.cancelMatch(matchId!, pushTx)));
 
   const inspect = (ri: number = roundIndex) =>
-    run("Inspect my crates (userDecrypt)", async () => {
+    run("Lifting your lids (userDecrypt)", async () => {
       const r = rounds[ri];
       if (!r || !match) throw new Error("No round dealt yet");
       const slots = visibleSlots(roleIn(match, ri, me));
@@ -256,14 +274,14 @@ export function useGame() {
     });
 
   const submitSplit = (mask: number) =>
-    run("Lock partition (submitSplit)", async () => {
+    run("Locking the split (submitSplit)", async () => {
       pushTx(await client!.submitSplit(matchId!, mask, pushTx));
       await refresh();
     });
 
   const finalize = useCallback(
     (ri: number) =>
-      run("Finalize round (publicDecrypt + checkSignatures)", async () => {
+      run("Finalizing the round (publicDecrypt + checkSignatures)", async () => {
         const r = rounds[ri];
         if (!r || isZeroHandle(r.outcomeHandle)) throw new Error("Outcome handle not ready");
         const p = await publicDecrypt(r.outcomeHandle);
@@ -275,7 +293,7 @@ export function useGame() {
   );
 
   const chooseLot = (pickBoxX: boolean) =>
-    run(`Take Box ${pickBoxX ? "X" : "Y"} (chooseLot)`, async () => {
+    run(`Taking Box ${pickBoxX ? "X" : "Y"} (chooseLot)`, async () => {
       pushTx(await client!.chooseLot(matchId!, pickBoxX, pushTx));
       if (AUTO_FINALIZE) autoFinalizeFor.current = `${matchId}:${roundIndex}`;
       await refresh();
@@ -309,20 +327,20 @@ export function useGame() {
   }, [rounds, proofs]);
 
   const startRound2 = () =>
-    run("Start round 2 (swap roles)", async () => {
+    run("Dealing round 2 (startRound2)", async () => {
       pushTx(await client!.startRound2(matchId!, pushTx));
       await refresh();
     });
 
   const claimTimeout = () =>
-    run("Claim timeout", async () => {
+    run("Claiming the timeout (claimTimeout)", async () => {
       pushTx(await client!.claimTimeout(matchId!, pushTx));
       await refresh();
     });
 
   /** Negative ACL proof: try to userDecrypt a crate this wallet was never granted. */
   const peek = (crate: number, ri: number = roundIndex) =>
-    run("Unauthorized peek attempt", async () => {
+    run("Trying to open a crate that is not yours", async () => {
       const r = rounds[ri];
       if (!r) throw new Error("No round dealt yet");
       const handle = r.crates[crate];
@@ -353,6 +371,8 @@ export function useGame() {
     busy,
     error,
     setError,
+    connectError,
+    connecting,
     now,
     expiredInfo,
     nextMatchId,

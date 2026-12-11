@@ -4,3 +4,4 @@ dist
 .env.sepolia
 .env
 shots/*.webm
+public/local-deployment.json

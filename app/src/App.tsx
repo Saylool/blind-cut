@@ -1,17 +1,35 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGame } from "./useGame";
 import { Phase } from "./contract/client";
-import { Header, Inspector, Lobby, Verdict, WaitingRoom } from "./components/Screens";
+import { ChainLobby, Header, Inspector, Landing, SealedDrawer, Verdict, WaitingRoom, type View } from "./components/Screens";
 import { ChoosePanel, CrateStrip, MatchBar, TimeoutBar, PartitionBuilder, ResolvingPanel, WaitPanel } from "./components/Play";
+import { Practice } from "./components/Practice";
+import { lidSound } from "./sfx";
+
+const params = new URLSearchParams(window.location.search);
+// Deep links (a match link, a local dev player, an explicit network or contract) open the chain table directly.
+const initialView: View = ["match", "player", "account", "net", "contract"].some((k) => params.has(k)) ? "chain" : params.get("view") === "practice" ? "practice" : "landing";
 
 export default function App() {
   const g = useGame();
-  const [inspectorOpen, setInspectorOpen] = useState(() => new URLSearchParams(window.location.search).get("inspector") === "1");
+  const [view, setView] = useState<View>(initialView);
+  const [inspectorOpen, setInspectorOpen] = useState(() => params.get("inspector") === "1");
+  const [sealedOpen, setSealedOpen] = useState(() => params.get("sealed") === "1");
   const m = g.match;
 
+  // A lid creaks whenever this wallet opens more of its crates.
+  const openedCount = Object.keys(g.clear).length;
+  const prevOpened = useRef(openedCount);
+  useEffect(() => {
+    if (openedCount > prevOpened.current) lidSound();
+    prevOpened.current = openedCount;
+  }, [openedCount]);
+
   let body;
-  if (g.matchId === null) body = <Lobby g={g} />;
-  else if (!m || (m.phase !== Phase.WaitingForOpponent && !g.round && m.phase !== Phase.Completed)) body = <div className="loading">Loading match #{g.matchId.toString()}…</div>;
+  if (view === "landing") body = <Landing go={setView} />;
+  else if (view === "practice") body = <Practice go={setView} />;
+  else if (g.matchId === null) body = <ChainLobby g={g} go={setView} />;
+  else if (!m || (m.phase !== Phase.WaitingForOpponent && !g.round && m.phase !== Phase.Completed)) body = <div className="loading pencil">Fetching table {g.matchId.toString()}…</div>;
   else if (m.phase === Phase.WaitingForOpponent) body = <WaitingRoom g={g} />;
   else
     body = (
@@ -33,27 +51,29 @@ export default function App() {
       </>
     );
 
+  const showInspector = view === "chain" && inspectorOpen;
   return (
-    <div className={`app ${inspectorOpen ? "with-inspector" : ""}`}>
-      <Header g={g} inspectorOpen={inspectorOpen} toggleInspector={() => setInspectorOpen((v) => !v)} />
+    <div className={`app view-${view} ${showInspector ? "with-inspector" : ""}`}>
+      <Header g={g} view={view} go={setView} inspectorOpen={inspectorOpen} toggleInspector={() => setInspectorOpen((v) => !v)} openSealed={() => setSealedOpen(true)} />
       <div className="layout">
         <main className="main">
-          {g.error && (
-            <div className="error" data-testid="error" onClick={() => g.setError(null)}>
-              {g.error}
-              <small>click to dismiss</small>
+          {view === "chain" && g.error && (
+            <div className="slip note" data-testid="error" onClick={() => g.setError(null)} role="status">
+              <span>{g.error}</span>
+              <small>dismiss</small>
             </div>
           )}
-          {g.busy && (
-            <div className="busy" data-testid="busy">
-              <span className="spinner small" />
+          {view === "chain" && g.busy && (
+            <div className="slip busy" data-testid="busy">
+              <span className="pencil-dots" aria-hidden />
               {g.busy}…
             </div>
           )}
           {body}
         </main>
-        {inspectorOpen && <Inspector g={g} onClose={() => setInspectorOpen(false)} />}
+        {showInspector && <Inspector g={g} onClose={() => setInspectorOpen(false)} />}
       </div>
+      {sealedOpen && <SealedDrawer onClose={() => setSealedOpen(false)} />}
     </div>
   );
 }

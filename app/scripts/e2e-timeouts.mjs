@@ -16,7 +16,7 @@ import abi from "../src/contract/BlindCut.json" with { type: "json" };
 const here = dirname(fileURLToPath(import.meta.url));
 const SHOTS = join(here, "../shots");
 mkdirSync(SHOTS, { recursive: true });
-const APP = process.env.APP_URL ?? "http://127.0.0.1:4173";
+const APP = process.env.APP_URL ?? "http://127.0.0.1:4173/blind-cut"; // `vite preview` serves the build under its base path
 const RPC = process.env.RPC_URL ?? "http://127.0.0.1:8545";
 const CHROME = process.env.CHROME ?? "/usr/bin/google-chrome";
 

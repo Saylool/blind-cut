@@ -9,14 +9,21 @@ A two-player confidential cut-and-choose game on [Zama FHEVM](https://docs.zama.
 
 Six crates carry encrypted grades in `[0, 15]`. In each round the Cutter privately sees crates 0-2 and the Chooser privately sees crates 3-5. The Cutter puts three crates in Box X (the other three go to Box Y). The Chooser takes one box and the Cutter gets the other. The box with the higher median wins a point. Roles swap for a freshly dealt second round, and the higher total wins the match. The game has zero financial stakes.
 
-![Lobby](app/shots/01-lobby.png)
+![The table](app/shots/redesign/after-landing.png)
+![Practice round vs bot](app/shots/redesign/after-practice.png)
 ![Sealed table](app/shots/03-table-sealed-chooser.png)
 ![Cutter view, decrypted](app/shots/04-cutter-view-decrypted.png)
 ![Partition](app/shots/06-cutter-partition.png)
 ![Chooser pick](app/shots/08-chooser-pick.png)
 ![Round verdict](app/shots/10-round1-verdict-A.png)
-![ACL peek rejected](app/shots/11-inspector-acl-peek-rejected.png)
+![Ledger: unauthorized peek rejected](app/shots/11-inspector-acl-peek-rejected.png)
 ![Match result](app/shots/14-match-result-A.png)
+
+The landing page offers two ways in. **Try a round vs bot** plays the same rules entirely in the browser in plaintext
+(labelled "practice, not encrypted"; no wallet needed). **Play on Sepolia** is the real two-player game on the contract;
+without a wallet or a configured contract address it shows what is needed instead of an error. A "How it's sealed"
+drawer explains the confidentiality model in plain words, and in a match the ledger panel lists every on-chain value next
+to what the current wallet can read.
 
 ## Why FHEVM
 
@@ -45,7 +52,9 @@ npm run deploy:local   # in a second terminal: deploys and writes public/local-d
 npm run dev            # http://localhost:5173  (add ?player=B in a second window for the opponent)
 ```
 
-`npm run sync-abi` copies the ABI from `contracts/abi/` into the app. `npm run e2e` and `npm run e2e:timeouts` run browser end-to-end scripts against the local chain.
+`npm run sync-abi` copies the ABI from `contracts/abi/` into the app. `npm run e2e` and `npm run e2e:timeouts` run browser end-to-end scripts against the local chain and the built app (`npm run build && npx vite preview`, served at http://127.0.0.1:4173/blind-cut/; override with `APP_URL`). Run the timeout script after the main one, since it moves the chain clock.
+
+Without `VITE_NETWORK`, a page served from localhost uses the local mock chain and any other host (the GitHub Pages demo) uses Sepolia.
 
 ## Deploy
 
@@ -88,3 +97,5 @@ reference after the change.
 ## License
 
 MIT, see [LICENSE](LICENSE). The contracts package derives from the Zama FHEVM Hardhat template and keeps its original BSD-3-Clause-Clear license in [contracts/LICENSE](contracts/LICENSE).
+
+The app bundles Big Shoulders Stencil Display, Libre Franklin and Courier Prime as self-hosted WOFF2 files under the SIL Open Font License 1.1, see [app/src/fonts/OFL.txt](app/src/fonts/OFL.txt). All crate and table art is hand-written SVG/CSS in this repository.
