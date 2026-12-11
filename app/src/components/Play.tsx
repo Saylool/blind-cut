@@ -104,9 +104,7 @@ export function PartitionBuilder({ g }: { g: Game }) {
   return (
     <section className="action cutter-action">
       <div className="section-head">
-        <h2>
-          You cut. <span className="ink-cut">Split all six crates into two boxes of three.</span>
-        </h2>
+        <h2>You cut. Split all six crates into two boxes of three.</h2>
         <button className="btn" data-testid="inspect" disabled={!!g.busy} onClick={() => g.actions.inspect()}>
           {mineOpened ? "Look again" : "Lift my lids"} <span className="sub">private · no transaction</span>
         </button>
@@ -120,12 +118,14 @@ export function PartitionBuilder({ g }: { g: Game }) {
 // ---------- chooser: pick a box ----------
 export function ChoosePanel({ g }: { g: Game }) {
   const r = g.round!;
+  const opened = visibleSlots(g.role).some((s) => r.crates[s] in g.clear);
   return (
     <section className="action chooser-action">
       <div className="section-head">
-        <h2>
-          You choose. <span className="ink-choose">Take Box X or Box Y.</span>
-        </h2>
+        <h2>You choose. Take Box X or Box Y.</h2>
+        <button className="btn" data-testid="inspect" disabled={!!g.busy} onClick={() => g.actions.inspect()}>
+          {opened ? "Look again" : "Lift my lids"} <span className="sub">private · no transaction</span>
+        </button>
         <div className="hint">You can read your three grades. The Cutter's three stay sealed to you. The contract compares the two middle grades without opening them.</div>
       </div>
       <ChooseBoard mask={r.boxXMask} crateFor={chainCrates(g)} disabled={!!g.busy} onTake={(x) => g.actions.chooseLot(x)} />
@@ -137,7 +137,10 @@ export function SplitPreview({ g, ri, stamp }: { g: Game; ri: number; stamp?: Re
   const r = g.rounds[ri];
   if (!r || r.boxXMask === 0) return null;
   const picked = r.finalized || g.match!.phase >= Phase.Resolving || ri < g.roundIndex ? (r.chooserPickedBoxX ? "X" : "Y") : null;
-  return <BoxesView mask={r.boxXMask} crateFor={chainCrates(g, ri)} picked={picked} stamp={stamp} small />;
+  // Once a round is scored, highlight the box that won (outcome 1 = Cutter's box, 2 = Chooser's box).
+  const other = picked === "X" ? "Y" : "X";
+  const winner = picked && r.finalized && !r.timedOut && r.clearOutcome !== 0 ? (r.clearOutcome === 2 ? picked : other) : null;
+  return <BoxesView mask={r.boxXMask} crateFor={chainCrates(g, ri)} picked={picked} winner={winner} stamp={stamp} small />;
 }
 
 // ---------- deadlines & timeouts ----------
@@ -185,7 +188,7 @@ export function TimeoutBar({ g }: { g: Game }) {
           <div className="hint">{claim.detail}</div>
         </div>
         <button className="btn cut" data-testid="claim-timeout" disabled={!!g.busy} onClick={g.actions.claimTimeout}>
-          {claim.cta} <span className="sub">claimTimeout</span>
+          {claim.cta}
         </button>
       </div>
     );

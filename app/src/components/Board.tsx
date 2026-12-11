@@ -75,16 +75,23 @@ export function TableSides({ crateFor, onCrate, highlight }: { crateFor: CrateFo
 }
 
 /** Two pallets showing a locked split, optionally with the Chooser's pick and a stamp. */
-export function BoxesView({ mask, crateFor, picked, stamp, small }: { mask: number; crateFor: CrateFor; picked?: "X" | "Y" | null; stamp?: ReactNode; small?: boolean }) {
+export function BoxesView({ mask, crateFor, picked, winner, stamp, small }: { mask: number; crateFor: CrateFor; picked?: "X" | "Y" | null; winner?: "X" | "Y" | null; stamp?: ReactNode; small?: boolean }) {
   const xs = maskToIdx(mask);
   const ys = ALL.filter((i) => !xs.includes(i));
   return (
     <div className={`pallets ${small ? "small" : ""}`}>
       {(["X", "Y"] as const).map((box) => (
-        <div key={box} className={`pallet box-${box} ${picked === box ? "picked" : picked ? "left" : ""}`}>
+        <div key={box} className={`pallet box-${box} ${winner === box ? "winner" : winner ? "loser" : ""}`}>
           <div className="pallet-title">
             Box {box}
-            {picked && <span className="pallet-owner">{picked === box ? "Chooser took it" : "Cutter keeps it"}</span>}
+            {picked && <span className="pallet-owner">{picked === box ? "Chooser took it" : "Cutter kept it"}</span>}
+            {winner === box && (
+              <span className="pallet-win">
+                <Stamp tone="ink" size="sm" tilt={3}>
+                  WINNER
+                </Stamp>
+              </span>
+            )}
           </div>
           <div className="pallet-row">
             {(box === "X" ? xs : ys).map((i) => {
@@ -209,7 +216,7 @@ export function ChooseBoard({ mask, crateFor, onTake, disabled, takeSub }: { mas
             <div className="pallet-row">
               {idx.map((i) => {
                 const c = crateFor(i);
-                return <Crate key={i} index={i} zone={zoneOf(i)} compact state={c.state} caption={c.caption} />;
+                return <Crate key={i} index={i} zone={zoneOf(i)} state={c.state} caption={c.caption} />;
               })}
             </div>
             <BoundLine idx={idx} known={known} />

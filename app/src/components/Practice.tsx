@@ -43,9 +43,9 @@ export function Practice({ go }: { go: (v: View) => void }) {
   const crateFor: CrateFor = (i) => {
     const mine = mySide.includes(i);
     if (mine && opened.includes(i)) return { state: { kind: "open", grade: grades[i] } };
-    if (mine) return { state: { kind: "mine-sealed" }, caption: "yours · click to open" };
-    if (showAll) return { state: { kind: "shown", grade: grades[i] }, caption: "opened for practice" };
-    return { state: { kind: "locked" }, caption: "the bot's · sealed" };
+    if (mine) return { state: { kind: "mine-sealed" }, caption: "click to open" };
+    if (showAll) return { state: { kind: "shown", grade: grades[i] }, caption: "shown after round" };
+    return { state: { kind: "locked" }, caption: "the bot's" };
   };
 
   const openCrate = (i: number) => {
@@ -125,13 +125,9 @@ export function Practice({ go }: { go: (v: View) => void }) {
           <div className="section-head">
             <h2>
               {youCut ? (
-                <>
-                  You cut this round. <span className="ink-cut">Open your three crates first.</span>
-                </>
+<>You cut this round. Open your three crates first.</>
               ) : (
-                <>
-                  Roles swap: the bot cuts, <span className="ink-choose">you choose.</span> Open your three crates.
-                </>
+<>Roles swap: the bot cuts and you choose. Open your three crates.</>
               )}
             </h2>
             <button className="btn" data-testid="practice-open" onClick={openAll}>
@@ -153,9 +149,9 @@ export function Practice({ go }: { go: (v: View) => void }) {
         <section className="action cutter-action">
           <div className="section-head">
             <h2>
-              You cut. <span className="ink-cut">Split all six crates into two boxes of three.</span>
+              You cut. Split all six crates into two boxes of three.
             </h2>
-            <div className="hint">Drag crates onto a box, or click them to fill Box X and then Box Y. Mix your good grades with the bot's sealed ones so that whichever box it takes, yours holds up.</div>
+            <div className="hint">Drag crates onto a box, or click them to fill Box X and then Box Y. The box with the higher middle grade wins, and the bot takes the box it likes, so make both boxes look alike from its side.</div>
           </div>
           <SplitBoard crateFor={crateFor} onLock={lock} />
         </section>
@@ -176,7 +172,7 @@ export function Practice({ go }: { go: (v: View) => void }) {
         <section className="action chooser-action">
           <div className="section-head">
             <h2>
-              You choose. <span className="ink-choose">Take Box X or Box Y.</span>
+              You choose. Take Box X or Box Y.
             </h2>
             <div className="hint">You can read your three grades. The bot's three stay sealed. The box with the higher middle grade wins the round.</div>
           </div>
@@ -197,7 +193,7 @@ export function Practice({ go }: { go: (v: View) => void }) {
               </p>
             </div>
           </div>
-          <BoxesView mask={mask} crateFor={crateFor} picked={tookX ? "X" : "Y"} />
+          <BoxesView mask={mask} crateFor={crateFor} picked={tookX ? "X" : "Y"} winner={last.outcome === 0 ? null : (last.outcome === 2) === tookX ? "X" : "Y"} />
           <div className="cta-row">
             <button className="btn cut big" data-testid="practice-next" onClick={nextRound}>
               {round === 0 ? "Deal round 2 · swap roles" : "See the match result"}

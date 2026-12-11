@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { addressUrl, config, txUrl } from "../config";
 import { isZeroHandle, maskToIdx, median3, Phase, PHASE_LABEL } from "../contract/client";
 import { roleIn, visibleSlots, type Game } from "../useGame";
@@ -36,9 +36,11 @@ export function Header({ g, view, go, inspectorOpen, toggleInspector, openSealed
                 {shortAddr(g.me)}
               </span>
             ) : null}
-            <button className={`btn ghost ${inspectorOpen ? "on" : ""}`} data-testid="toggle-inspector" onClick={toggleInspector}>
-              Ledger: on-chain view vs your view
-            </button>
+            {g.matchId !== null && (
+              <button className={`btn ghost ${inspectorOpen ? "on" : ""}`} data-testid="toggle-inspector" onClick={toggleInspector}>
+                Ledger: on-chain view vs your view
+              </button>
+            )}
           </>
         )}
         <button className="btn ghost" data-testid="open-sealed" onClick={openSealed}>
@@ -81,6 +83,7 @@ export function Landing({ go }: { go: (v: View) => void }) {
         ))}
       </div>
       <h1 className="landing-line">Six sealed crates. You see three. One cuts, one chooses.</h1>
+      <p className="landing-sub">The higher middle grade wins. Zama FHEVM keeps every grade encrypted on chain; only the winner is revealed.</p>
       <div className="landing-actions">
         <button className="btn cut big" data-testid="try-practice" onClick={() => go("practice")}>
           Try a round vs bot <span className="sub">practice · no wallet</span>
@@ -105,7 +108,7 @@ export function ChainLobby({ g, go }: { g: Game; go: (v: View) => void }) {
           <div className="form-head">Open a table</div>
           <p>You sit as Player A and cut first. Send the table number or link to your opponent.</p>
           <button className="btn cut big" data-testid="create-match" disabled={!!g.busy} onClick={g.actions.createMatch}>
-            Open a table <span className="sub">createMatch</span>
+            Open a table <span className="sub">you cut first</span>
           </button>
         </div>
         <div className="paper form tilt-r">
@@ -117,7 +120,7 @@ export function ChainLobby({ g, go }: { g: Game; go: (v: View) => void }) {
               <input data-testid="join-id" inputMode="numeric" placeholder="—" value={joinId} onChange={(e) => setJoinId(e.target.value.replace(/\D/g, ""))} />
             </label>
             <button className="btn choose big" data-testid="join-match" disabled={!joinId || !!g.busy} onClick={() => g.actions.joinMatch(BigInt(joinId))}>
-              Sit down and deal <span className="sub">joinAndDeal</span>
+              Sit down and deal <span className="sub">six sealed crates</span>
             </button>
           </div>
           <div className="form-links">
@@ -143,55 +146,82 @@ export function ChainLobby({ g, go }: { g: Game; go: (v: View) => void }) {
   );
 }
 
-/** Calm "what you need" state when there is no wallet or no contract yet. */
+/** Calm "how to sit down" state when there is no wallet or no contract yet. */
 function PlayOnChain({ g, go }: { g: Game; go: (v: View) => void }) {
   const hasWallet = typeof window !== "undefined" && !!(window as unknown as { ethereum?: unknown }).ethereum;
   const local = config.mode === "local";
-  const items = local
+  const connectBtn = (label: string) => (
+    <button className="btn choose small-btn" data-testid="connect" disabled={g.connecting || (!local && !hasWallet)} onClick={g.actions.doConnect}>
+      {g.connecting ? "Connecting…" : label}
+    </button>
+  );
+  const steps: { ok: boolean; t: string; d: ReactNode }[] = local
     ? [
-        { ok: !!g.session, t: "A local test chain on 127.0.0.1:8545", d: g.session ? "connected" : "start it with npm run chain" },
-        { ok: !!g.contractAddress, t: "The BLIND CUT contract on that chain", d: g.contractAddress ? shortAddr(g.contractAddress) : "deploy it with npm run deploy:local" },
+        { ok: !!g.session, t: "Start the local test chain", d: g.session ? "connected on 127.0.0.1:8545" : <>run <b>npm run chain</b>, then {connectBtn("try again")}</> },
+        { ok: !!g.contractAddress, t: "Deploy the BLIND CUT contract to it", d: g.contractAddress ? shortAddr(g.contractAddress) : <>run <b>npm run deploy:local</b> and reload</> },
+        { ok: false, t: "Open a table, then join it from a second window", d: "use ?player=B in the second window" },
       ]
     : [
-        { ok: hasWallet, t: "A browser wallet such as MetaMask", d: hasWallet ? "found in this browser" : "none found in this browser" },
-        { ok: !!g.session, t: "Connected to Sepolia, with a little test ETH", d: g.session ? shortAddr(g.me) : "test ETH is free from a Sepolia faucet" },
-        { ok: false, t: "A second player with their own wallet", d: "you send them the table link" },
-        { ok: !!g.contractAddress, t: "The BLIND CUT contract address", d: g.contractAddress ? shortAddr(g.contractAddress) : "not set on this demo yet" },
+        { ok: hasWallet, t: "Install a browser wallet such as MetaMask", d: hasWallet ? "found in this browser" : "none found in this browser yet" },
+        { ok: false, t: "Switch it to Sepolia and add a little test ETH", d: "test ETH is free from any Sepolia faucet" },
+        { ok: !!g.session, t: "Connect the wallet here", d: g.session ? shortAddr(g.me) : connectBtn("Connect wallet") },
+        { ok: false, t: "Open a table and send the link to a second player", d: "they join with their own wallet; the deal happens in their join" },
       ];
   return (
-    <div className="play-on-chain paper" data-testid="play-on-chain">
-      <div className="form-head">Play on {chainName}</div>
-      <p>
-        The real game runs on {local ? "a local copy of the FHEVM chain" : "the Sepolia test network"}. The contract seals every grade; your wallet can open only
-        your three crates, and only the result of each round is ever made public.
-      </p>
-      <ul className="needs">
-        {items.map((it, i) => (
-          <li key={i} className={it.ok ? "ok" : ""}>
-            <svg viewBox="0 0 20 20" aria-hidden>
-              <rect x="2" y="3" width="15" height="15" className="box" />
-              {it.ok && <path d="M5 10 l4 5 l9 -13" className="tick" />}
-            </svg>
-            <span>
-              {it.t}
-              <small>{it.d}</small>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {g.connectError && (
-        <p className="pencil small" data-testid="connect-note">
-          {local ? "The local chain did not answer" : "The wallet did not connect"}: {g.connectError.slice(0, 160)}
+    <div className="chain-setup" data-testid="play-on-chain">
+      <div className="paper setup-card">
+        <div className="form-head">Play on {chainName}</div>
+        <p>
+          The real game runs on {local ? "a local copy of the FHEVM chain" : "the Sepolia test network"}. The contract keeps every grade encrypted; your wallet can
+          open only your three crates, and only the winner of each round is ever made public.
         </p>
-      )}
-      <div className="cta-row left">
-        {(!local || !g.session) && (
-          <button className="btn choose" data-testid="connect" disabled={g.connecting || (!local && !hasWallet)} onClick={g.actions.doConnect}>
-            {g.connecting ? "Connecting…" : local ? "Try again" : "Connect wallet"}
-          </button>
+        <ol className="steps-list">
+          {steps.map((it, i) => (
+            <li key={i} className={it.ok ? "ok" : ""}>
+              <span className="step-mark" aria-label={it.ok ? "done" : `step ${i + 1}`}>
+                {it.ok ? (
+                  <svg viewBox="0 0 20 20" aria-hidden>
+                    <path d="M4 10 l4 5 l9 -12" className="tick" />
+                  </svg>
+                ) : (
+                  i + 1
+                )}
+              </span>
+              <span>
+                {it.t}
+                <small>{it.d}</small>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {!g.contractAddress && !local && (
+          <p className="pencil note-box">
+            This public page has no contract address yet, so the sealed table cannot open here. The contract, its tests and a local two-window setup are in the{" "}
+            <a href="https://github.com/Saylool/blind-cut" target="_blank" rel="noreferrer">
+              repository
+            </a>
+            .
+          </p>
         )}
-        <button className="btn cut" onClick={() => go("practice")}>
-          Try a round vs bot meanwhile
+        {g.connectError && (
+          <p className="pencil small" data-testid="connect-note">
+            {local ? "The local chain did not answer" : "The wallet did not connect"}: {g.connectError.slice(0, 160)}
+          </p>
+        )}
+        <button className="btn link" onClick={() => go("landing")}>
+          back to the table
+        </button>
+      </div>
+      <div className="paper setup-side tilt-r">
+        <div className="side-crates" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <CrateArt key={i} index={i} open={i === 1} seal={i === 1 ? null : "locked"} />
+          ))}
+        </div>
+        <div className="form-head small">Meanwhile, practice</div>
+        <p>The same rules against a bot, right here in your browser. Two rounds, about a minute, no wallet. Nothing is encrypted in practice.</p>
+        <button className="btn cut big" data-testid="setup-practice" onClick={() => go("practice")}>
+          Try a round vs bot
         </button>
       </div>
     </div>
@@ -233,7 +263,7 @@ export function WaitingRoom({ g }: { g: Game }) {
           </button>
         ) : (
           <button className="btn choose big" data-testid="join-open" disabled={!!g.busy} onClick={() => g.actions.joinMatch(m.id)}>
-            Sit down and deal <span className="sub">joinAndDeal</span>
+            Sit down and deal <span className="sub">six sealed crates</span>
           </button>
         )}
       </div>
@@ -316,11 +346,11 @@ export function Verdict({ g }: { g: Game }) {
             )}
           </p>
         </div>
-        <MatchHistory g={g} />
       </div>
       <RoundRecap g={g} ri={ri} />
       {completed ? (
         <div className="final-row">
+          <MatchHistory g={g} />
           <div className={`final-tag paper ${m.scoreA === m.scoreB ? "draw" : "win"}`} data-testid="match-result">
             <span className="final-main">{final}</span>
             <small>
@@ -333,9 +363,10 @@ export function Verdict({ g }: { g: Game }) {
           </button>
         </div>
       ) : (
-        <div className="cta-row">
+        <div className="final-row">
+          <MatchHistory g={g} />
           <button className="btn cut big" data-testid="start-round2" disabled={!!g.busy} onClick={g.actions.startRound2}>
-            Deal round 2 · swap roles <span className="sub">startRound2 · fresh crates</span>
+            Deal round 2 <span className="sub">swap roles · six fresh sealed crates</span>
           </button>
         </div>
       )}
@@ -397,7 +428,7 @@ function RoundRecap({ g, ri }: { g: Game; ri: number }) {
   return (
     <div className="recap">
       <SplitPreview g={g} ri={ri} />
-      <div className="pencil center">
+      <div className="recap-strip">
         What you could see: Box X {fmt(xs)}
         {allKnown(xs) ? ` (middle ${median3(...(xs.map((i) => known[i]) as [number, number, number]))})` : ""} · Box Y {fmt(ys)}. The rest stays sealed for good.
       </div>
@@ -422,6 +453,7 @@ export function Inspector({ g, onClose }: { g: Game; onClose: () => void }) {
           close
         </button>
       </div>
+      <p className="ledger-lead">Everything in the second column is public: anyone can read it from the chain, but each entry is a sealed number. Only the result row is ever opened.</p>
       {!m || !r ? (
         <p className="hint">No crates dealt yet. Once a round is dealt, every sealed value the contract stores is written here next to what this wallet can read.</p>
       ) : (

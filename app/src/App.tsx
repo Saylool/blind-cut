@@ -40,7 +40,8 @@ export default function App() {
           <Verdict g={g} />
         ) : (
           <>
-            {!(m.phase === Phase.SplitPending && g.role === "cutter") && <CrateStrip g={g} />}
+            {/* the crate strip only while the split is pending; afterwards the boxes show every crate */}
+            {m.phase === Phase.SplitPending && g.role !== "cutter" && <CrateStrip g={g} />}
             {m.phase === Phase.SplitPending && g.role === "cutter" && <PartitionBuilder key={`split-${m.roundIndex}`} g={g} />}
             {m.phase === Phase.SplitPending && g.role !== "cutter" && <WaitPanel g={g} />}
             {m.phase === Phase.ChoosePending && g.role === "chooser" && <ChoosePanel g={g} />}

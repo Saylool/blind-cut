@@ -25,10 +25,10 @@ type Props = {
 };
 
 const CAPTION: Record<CrateState["kind"], string> = {
-  open: "only you can read this",
-  "mine-sealed": "yours · lid still on",
-  locked: "not yours · sealed",
-  shown: "opened after the round",
+  open: "only you see this",
+  "mine-sealed": "yours · lid on",
+  locked: "not yours",
+  shown: "shown after round",
 };
 
 export function Crate({ index, handle, state, zone, compact, selected, draggable, onClick, testId, caption }: Props) {
@@ -93,7 +93,7 @@ export function CrateArt({ index, open, seal }: { index: number; open: boolean; 
       ].map(([x, y], i) => (
         <circle key={i} cx={x} cy={y} r="1.7" className="c-nail" />
       ))}
-      <text x="70" y="56" className="c-lot">
+      <text x="70" y="57" className="c-lot">
         LOT
       </text>
       <text x="70" y="101" className="c-no">
@@ -108,14 +108,15 @@ export function CrateArt({ index, open, seal }: { index: number; open: boolean; 
       </g>
       {seal && (
         <g className={`c-seal ${seal}`}>
-          <rect x="60" y="16" width="20" height="36" className="c-seal-paper" />
+          {/* a paper strip glued across the lid seam, clear of the LOT stencil */}
+          <rect x="61" y="17" width="18" height="25" className="c-seal-paper" />
           {seal === "locked" ? (
             <>
-              <circle cx="70" cy="34" r="7" className="c-seal-ink" />
-              <path d="M66 30 L74 38 M74 30 L66 38" className="c-seal-ink" />
+              <circle cx="70" cy="29" r="6" className="c-seal-ink" />
+              <path d="M66.5 25.5 L73.5 32.5 M73.5 25.5 L66.5 32.5" className="c-seal-ink" />
             </>
           ) : (
-            <path d="M58 36 H82" className="c-seal-perf" />
+            <path d="M59 35 H81" className="c-seal-perf" />
           )}
         </g>
       )}
