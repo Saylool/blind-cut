@@ -1,0 +1,33 @@
+{
+  "name": "blind-cut-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:local": "vite --mode local",
+    "build": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "preview": "vite preview",
+    "e2e": "node scripts/e2e-local.mjs",
+    "sync-abi": "node scripts/sync-abi.mjs",
+    "chain": "bash scripts/local-chain.sh",
+    "deploy:local": "node scripts/deploy-local.mjs",
+    "e2e:timeouts": "node scripts/e2e-timeouts.mjs"
+  },
+  "dependencies": {
+    "@fhevm/mock-utils": "0.4.2",
+    "@zama-fhe/relayer-sdk": "0.4.1",
+    "ethers": "6.17.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "playwright-core": "1.66.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.6"
+  }
+}

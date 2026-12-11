@@ -1,0 +1,15 @@
+node_modules/
+artifacts/
+cache/
+fhevmTemp/
+types/
+dist/
+deployments/
+.env*
+!.env.example
+!.env.sepolia.example
+*.pid
+*.status
+*.session-id
+*.log
+public/local-deployment.json

@@ -1,0 +1,38 @@
+// Wallet / provider wiring.
+//  - local:   JSON-RPC to the hardhat node; signs with the node's unlocked dev account
+//             (index from ?account= / ?player=), so no private key ever touches the app.
+//  - sepolia: injected browser wallet (EIP-1193), with a switch-to-Sepolia helper.
+import { BrowserProvider, JsonRpcProvider, type Signer, type Provider } from "ethers";
+import { config } from "./config";
+
+export type Session = { signer: Signer; address: string; provider: Provider; readProvider: Provider };
+
+type Eip1193 = { request(args: { method: string; params?: unknown[] }): Promise<unknown> };
+const injected = () => (window as unknown as { ethereum?: Eip1193 }).ethereum;
+
+export async function connect(): Promise<Session> {
+  if (config.mode === "local") {
+    const provider = new JsonRpcProvider(config.rpcUrl, undefined, { pollingInterval: 500 });
+    const signer = await provider.getSigner(config.localAccount);
+    return { signer, address: await signer.getAddress(), provider, readProvider: provider };
+  }
+  const eth = injected();
+  if (!eth) throw new Error("No browser wallet detected. Install MetaMask (or similar) to play on Sepolia.");
+  await eth.request({ method: "eth_requestAccounts" });
+  await ensureChain(eth);
+  const provider = new BrowserProvider(eth as never);
+  const signer = await provider.getSigner();
+  const readProvider = config.rpcUrl.startsWith("http") ? new JsonRpcProvider(config.rpcUrl) : provider;
+  return { signer, address: await signer.getAddress(), provider, readProvider };
+}
+
+async function ensureChain(eth: Eip1193) {
+  const hex = "0x" + config.chainId.toString(16);
+  const current = (await eth.request({ method: "eth_chainId" })) as string;
+  if (current?.toLowerCase() === hex) return;
+  await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex }] });
+}
+
+export async function currentChainId(p: Provider): Promise<number> {
+  return Number((await p.getNetwork()).chainId);
+}
