@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import "@fhevm/hardhat-plugin";
 import "@nomicfoundation/hardhat-chai-matchers";
 import "@nomicfoundation/hardhat-ethers";
+import "@nomicfoundation/hardhat-verify";
 import "@typechain/hardhat";
 import { TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD } from "hardhat/builtin-tasks/task-names";
 import { subtask } from "hardhat/config";
@@ -45,6 +46,13 @@ const config: HardhatUserConfig = {
       optimizer: { enabled: true, runs: 800 },
       evmVersion: "cancun",
     },
+  },
+  // Source verification after deploy (printed by deploy-sepolia.sh, never run automatically).
+  // Sourcify needs no API key. Etherscan is used only when ETHERSCAN_API_KEY is set.
+  sourcify: { enabled: true },
+  etherscan: {
+    enabled: Boolean(process.env.ETHERSCAN_API_KEY),
+    apiKey: process.env.ETHERSCAN_API_KEY ?? "",
   },
   typechain: {
     outDir: "types",

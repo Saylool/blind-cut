@@ -67,8 +67,7 @@
     "test": "hardhat test --network hardhat",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && solhint --disc --noPoster --quiet \"contracts/**/*.sol\"",
-    "deploy:local": "cross-env BLIND_CUT_TARGET=local hardhat run scripts/deploy.ts --network hardhat",
-    "deploy:sepolia": "cross-env BLIND_CUT_TARGET=sepolia hardhat run scripts/deploy.ts --network hardhat"
+    "deploy:local": "hardhat run scripts/deploy.ts --network hardhat"
   },
   "overrides": {
     "ws@>=7.0.0 <7.5.10": ">=7.5.10",

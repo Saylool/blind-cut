@@ -2,7 +2,7 @@
 
 A two-player confidential cut-and-choose game on [Zama FHEVM](https://docs.zama.org/protocol), built for the Zama Mainnet Season 5 Confidential Gaming contest.
 
-- Contract (Sepolia): `<CONTRACT_ADDRESS>`
+- Contract (Sepolia): not deployed yet. The address and its Etherscan link go on this line, printed by `app/scripts/build-pages.sh <address>` after deploy.
 - Live demo: https://saylool.github.io/blind-cut/
 
 ## What it is
@@ -54,29 +54,24 @@ npm run dev            # http://localhost:5173  (add ?player=B in a second windo
 
 `npm run sync-abi` copies the ABI from `contracts/abi/` into the app. `npm run e2e` and `npm run e2e:timeouts` run browser end-to-end scripts against the local chain and the built app (`npm run build && npx vite preview`, served at http://127.0.0.1:4173/blind-cut/; override with `APP_URL`). Run the timeout script after the main one, since it moves the chain clock.
 
-Without `VITE_NETWORK`, a page served from localhost uses the local mock chain and any other host (the GitHub Pages demo) uses Sepolia.
-
 ## Deploy
 
-Sepolia deployment (see [contracts/DEPLOY.md](contracts/DEPLOY.md) for details):
+Sepolia deployment, then the public build (details and the two-wallet live test in [contracts/DEPLOY.md](contracts/DEPLOY.md)):
 
 ```sh
 cd contracts
-export SEPOLIA_RPC_URL=...   # optional, defaults to a public Sepolia RPC
-./deploy-sepolia.sh          # prompts for a test-wallet key (hidden input, never stored); --kuru = dry run
+./deploy-sepolia.sh --kuru   # chain + balance check only
+./deploy-sepolia.sh          # prompts for a throwaway test-wallet key (hidden input, never stored)
+cd ../app
+scripts/build-pages.sh <contractAddress>   # Sepolia build in app/dist; prints what to push, pushes nothing
 ```
 
-Then set `VITE_NETWORK=sepolia`, `VITE_CONTRACT_ADDRESS=<CONTRACT_ADDRESS>` (and RPC/chain id as in `app/.env.sepolia.example`) and build the app:
+`app/dist` is fully static. The demo is served by GitHub Pages from the `gh-pages` branch (orphan, only the built
+`app/dist` plus `.nojekyll`); `build-pages.sh` prints the exact worktree commands to refresh it.
 
-```sh
-cd app && npm run build   # outputs app/dist, base path /blind-cut/
-```
-
-`app/dist` is fully static and can be served from GitHub Pages at https://saylool.github.io/blind-cut/.
-
-## Deploy demo
-
-The demo is served by GitHub Pages from the `gh-pages` branch (orphan, contains only the built `app/dist` plus `.nojekyll`). To refresh it: `cd app && npm run build`, then commit the contents of `app/dist` to `gh-pages` (for example from a temporary `git worktree`) and push.
+Network selection at runtime: a page served from localhost uses the local mock chain and any other host uses Sepolia.
+URL parameters override both ways: `?net=sepolia`, `?net=local`, and `?contract=0x...` (default: the address baked in
+by `build-pages.sh` through `VITE_CONTRACT_ADDRESS`).
 
 ## Gas and HCU
 

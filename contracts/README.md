@@ -112,9 +112,12 @@ reference after the change.
 
 ## Sepolia deployment
 
-Supply `SEPOLIA_RPC_URL` and `DEPLOYER_PRIVATE_KEY` through the invoking environment, then run `npm run deploy:sepolia`.
-The script requires chain ID 11155111 before constructing a signer and prints the broadcast transaction hash before
-waiting for confirmation. It prints the contract address after confirmation. Keep environment values out of files,
-command arguments and logs. `ZamaEthereumConfig` selects the installed library's Sepolia ACL, executor and KMS verifier
-addresses.
+Run `./deploy-sepolia.sh` (see [DEPLOY.md](DEPLOY.md)). It checks the RPC chain ID before asking for anything, then
+reads the deployer key through a hidden prompt and hands it only to the Hardhat child process: the key never appears in
+a file, a log, a command argument or shell history. Use a throwaway wallet funded only with faucet Sepolia ETH, since
+processes of the same user can read a child's environment while it runs. `--kuru` checks chain and balance without
+deploying. The script prints the broadcast transaction hash before waiting for confirmation, then the contract address
+and the source-verification command (`npx --no-install hardhat verify --network sepolia <address>`, Sourcify, no API
+key needed), which it does not run. `ZamaEthereumConfig` selects the installed library's Sepolia ACL, executor and
+KMS verifier addresses.
 [Zama network addresses](https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses).

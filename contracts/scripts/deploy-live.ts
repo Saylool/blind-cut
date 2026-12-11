@@ -20,9 +20,9 @@ async function main() {
 
   const chainId = (await provider.getNetwork()).chainId;
   if (yerel) {
-    if (chainId === SEPOLIA)
-      throw new DeploymentError("WRONG_NETWORK", "--yerel modu Sepolia'ya karsi calistirilamaz.");
-    console.log(`Yerel mod: zincir ${chainId} (Sepolia kontrolu atlandi).`);
+    if (chainId !== 31337n)
+      throw new DeploymentError("WRONG_NETWORK", `--yerel modu sadece yerel Hardhat zincirinde (31337) calisir; zincir ${chainId}.`);
+    console.log("Yerel mod: zincir 31337.");
   } else if (chainId !== SEPOLIA) {
     throw new DeploymentError("WRONG_NETWORK", `Zincir ${chainId}. Beklenen 11155111 (Sepolia).`);
   } else {

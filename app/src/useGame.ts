@@ -1,5 +1,6 @@
 // Game state hook: connection, match polling, private decryption, actions, tx log.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toBeHex, zeroPadValue } from "ethers";
 import { connect, type Session } from "./chain";
 import { config, resolveContractAddress } from "./config";
 import {
@@ -13,7 +14,7 @@ import {
   type RoundView,
   type TxRecord,
 } from "./contract/client";
-import { publicDecrypt, userDecrypt } from "./fhevm/fhe";
+import { publicDecrypt, userDecrypt, withRetry, type RetryInfo } from "./fhevm/fhe";
 
 export type Role = "cutter" | "chooser" | "observer";
 export type PeekLog = { at: number; who: string; handle: string; crate: number; ok: boolean; message: string };
@@ -21,6 +22,18 @@ export type ProofView = { handle: string; clear: number; proof: string; abi: str
 
 // ?autofinalize=0 keeps the Resolving screen until someone presses "Finalize round".
 const AUTO_FINALIZE = new URLSearchParams(window.location.search).get("autofinalize") !== "0";
+
+// Fallback polling. The local mock chain is cheap and fast; on Sepolia (12 s blocks, rate-limited
+// public RPCs) events do the fast path and this poll is only a safety net.
+const LOCAL = config.mode === "local";
+const MATCH_POLL_MS = LOCAL ? 1500 : 6000;
+const LOBBY_POLL_MS = LOCAL ? 4000 : 15000;
+function nextDelay(base: number, failures: number): number {
+  const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+  const backoff = Math.min(8, 2 ** failures);
+  const jitter = LOCAL ? 1 : 0.8 + Math.random() * 0.4;
+  return Math.min(60_000, Math.round(base * (hidden ? 4 : 1) * backoff * jitter));
+}
 
 const sameAddr = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
@@ -67,11 +80,31 @@ export function explainError(e: unknown): string | null {
   return name ? `${name} \u2014 ${ERROR_TEXT[name] ?? "reverted"}` : null;
 }
 
-/** Was this completed match closed by an expired deadline (MatchExpired)? */
+// A completed match never changes, so its expiry lookup (a wide eth_getLogs) is cached:
+// a found MatchExpired at once, "not expired" only after two lookups agree (a lagging RPC
+// node can answer the first lookup before it has the closing block).
+const expiryCache = new Map<string, { phase: Phase } | null>();
+const expiryMisses = new Map<string, number>();
+
+/** Was this completed match closed by an expired deadline (MatchExpired)? Cached per match. */
+async function findExpiryCached(client: BlindCutClient, id: bigint, m: MatchView, rs: (RoundView | null)[]) {
+  const key = `${await client.read.getAddress()}:${id}`;
+  if (expiryCache.has(key)) return expiryCache.get(key)!;
+  const res = await findExpiry(client, id, m, rs);
+  if (res) expiryCache.set(key, res);
+  else {
+    const misses = (expiryMisses.get(key) ?? 0) + 1;
+    expiryMisses.set(key, misses);
+    if (misses >= 2) expiryCache.set(key, null);
+  }
+  return res;
+}
+
 async function findExpiry(client: BlindCutClient, id: bigint, m: MatchView, rs: (RoundView | null)[]): Promise<{ phase: Phase } | null> {
   try {
     const latest = await client.read.runner!.provider!.getBlockNumber();
-    const logs = await client.read.queryFilter(client.read.filters.MatchExpired(id), Math.max(0, latest - 50000), latest);
+    // toBlock "latest" is resolved by the node, not from ethers' cached block number.
+    const logs = await client.read.queryFilter(client.read.filters.MatchExpired(id), Math.max(0, latest - 50000), "latest");
     const last = logs[logs.length - 1] as { args?: unknown[] } | undefined;
     if (last?.args) return { phase: Number(last.args[1]) as Phase };
     if (logs.length === 0) return null;
@@ -157,6 +190,13 @@ export function useGame() {
     [],
   );
 
+  // Shows "not ready yet, retry 2/5 in 4 s" in the busy label while a decrypt call backs off.
+  const retryNote = useCallback(
+    (label: string) => (i: RetryInfo) =>
+      setBusy(`${label} \u2014 not ready yet, retry ${i.attempt}/${i.max} in ${Math.max(1, Math.round(i.waitMs / 1000))} s`),
+    [],
+  );
+
   const doConnect = useCallback(async () => {
     setConnecting(true);
     setConnectError(null);
@@ -179,8 +219,8 @@ export function useGame() {
     }
   }, [doConnect, session]);
 
-  const refresh = useCallback(async () => {
-    if (!client || matchId === null) return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!client || matchId === null) return true;
     try {
       const m = await client.getMatch(matchId);
       let rs: (RoundView | null)[] = [null, null];
@@ -196,29 +236,71 @@ export function useGame() {
         if (ahead > chainOffset.current) chainOffset.current = ahead;
         setNow(Math.floor(Date.now() / 1000 + chainOffset.current));
       }
-      if (m.phase === Phase.Completed) setExpiredInfo(await findExpiry(client, matchId, m, rs));
+      if (m.phase === Phase.Completed) setExpiredInfo(await findExpiryCached(client, matchId, m, rs));
       else setExpiredInfo(null);
       // commit match and rounds together so the UI never sees a phase without its round
       setRounds(rs);
       setMatch(m);
+      return true;
     } catch (e) {
       setError(`Read match #${matchId}: ${(e as Error).message}`);
+      return false;
     }
   }, [client, matchId]);
 
+  // Lobby counter: slow, and slower again while the tab is hidden.
   useEffect(() => {
     if (!client) return;
-    const poll = () => client.nextMatchId().then(setNextMatchId).catch(() => {});
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const poll = async () => {
+      await client.nextMatchId().then(setNextMatchId).catch(() => {});
+      if (!stopped) timer = setTimeout(poll, nextDelay(LOBBY_POLL_MS, 0));
+    };
     poll();
-    const t = setInterval(poll, 4000);
-    return () => clearInterval(t);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [client]);
 
+  // Match refresh: contract events for this match (matchId is the first indexed topic of
+  // every match event) trigger an immediate read; a jittered fallback poll covers anything
+  // missed, slows down while the tab is hidden and backs off after read errors.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 1500);
-    return () => clearInterval(t);
-  }, [refresh]);
+    if (!client || matchId === null) return;
+    let stopped = false;
+    let inFlight = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      clearTimeout(timer);
+      if (stopped) return;
+      if (!inFlight) {
+        inFlight = true;
+        const ok = await refreshRef.current();
+        inFlight = false;
+        failures = ok ? 0 : failures + 1;
+      }
+      if (!stopped) timer = setTimeout(tick, nextDelay(MATCH_POLL_MS, failures));
+    };
+    tick();
+
+    const provider = client.read.runner?.provider;
+    const filter = { address: contractAddress, topics: [null, zeroPadValue(toBeHex(matchId), 32)] };
+    const onEvent = () => void tick();
+    provider?.on(filter, onEvent).catch(() => {});
+    const onVisible = () => document.visibilityState === "visible" && void tick();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      provider?.off(filter, onEvent).catch(() => {});
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [client, matchId, contractAddress]);
 
   const me = session?.address ?? "";
   const roundIndex = match?.roundIndex ?? 0;
@@ -265,7 +347,8 @@ export function useGame() {
       if (!r || !match) throw new Error("No round dealt yet");
       const slots = visibleSlots(roleIn(match, ri, me));
       const handles = slots.map((s) => r.crates[s]).filter((h) => !isZeroHandle(h));
-      const res = await userDecrypt(session!.signer, contractAddress, handles);
+      const label = "Lifting your lids (userDecrypt)";
+      const res = await withRetry("Reading your crates", () => userDecrypt(session!.signer, contractAddress, handles), retryNote(label));
       setClear((prev) => {
         const next = { ...prev };
         for (const [h, v] of Object.entries(res)) next[h] = Number(v);
@@ -284,12 +367,12 @@ export function useGame() {
       run("Finalizing the round (publicDecrypt + checkSignatures)", async () => {
         const r = rounds[ri];
         if (!r || isZeroHandle(r.outcomeHandle)) throw new Error("Outcome handle not ready");
-        const p = await publicDecrypt(r.outcomeHandle);
+        const p = await withRetry("Public decryption of the outcome", () => publicDecrypt(r.outcomeHandle), retryNote("Finalizing the round (publicDecrypt + checkSignatures)"));
         setProofs((prev) => ({ ...prev, [ri]: { handle: r.outcomeHandle, clear: Number(p.clearValue), proof: p.decryptionProof, abi: p.abiEncodedClearValues } }));
         pushTx(await client!.finalizeRound(matchId!, Number(p.clearValue), p.decryptionProof, pushTx));
         await refresh();
       }),
-    [rounds, client, matchId, pushTx, refresh, run],
+    [rounds, client, matchId, pushTx, refresh, run, retryNote],
   );
 
   const chooseLot = (pickBoxX: boolean) =>
@@ -315,7 +398,7 @@ export function useGame() {
   useEffect(() => {
     rounds.forEach((r, i) => {
       if (r && r.finalized && !r.timedOut && !isZeroHandle(r.outcomeHandle) && !proofs[i]) {
-        publicDecrypt(r.outcomeHandle)
+        withRetry("Outcome proof", () => publicDecrypt(r.outcomeHandle))
           .then((p) =>
             setProofs((prev) =>
               prev[i] ? prev : { ...prev, [i]: { handle: r.outcomeHandle, clear: Number(p.clearValue), proof: p.decryptionProof, abi: p.abiEncodedClearValues } },

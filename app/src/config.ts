@@ -1,5 +1,7 @@
-// Runtime configuration. Values come from Vite env vars (.env.local / .env.sepolia),
-// optionally overridden by URL params so the two-window demo needs no rebuild.
+// Runtime configuration. Values come from Vite env vars (.env.local / .env.sepolia, or
+// scripts/build-pages.sh for the public demo), overridden by URL params without a rebuild:
+//   ?net=sepolia | ?net=local    network (both ways, on any host)
+//   ?contract=0x...              contract address (default: VITE_CONTRACT_ADDRESS)
 // No secrets live here: only public RPC URL, chain id and contract address.
 
 export type NetworkMode = "local" | "sepolia";
@@ -7,27 +9,42 @@ export type NetworkMode = "local" | "sepolia";
 const env = import.meta.env;
 const params = new URLSearchParams(window.location.search);
 
-// Without an explicit network, a build served from localhost talks to the local mock
+const asMode = (v: string | null | undefined): NetworkMode | undefined =>
+  v === "local" || v === "sepolia" ? v : undefined;
+const asAddress = (v: string | null | undefined): string | undefined =>
+  v && /^0x[0-9a-fA-F]{40}$/.test(v) ? v : undefined;
+
+// Without an explicit network, a page served from localhost talks to the local mock
 // node and any other host (the public GitHub Pages demo) targets Sepolia, so the
 // public page never tries to reach 127.0.0.1:8545.
 const isLocalHost = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 const defaultMode: NetworkMode = env.DEV || isLocalHost ? "local" : "sepolia";
 
+// The network the build-time values (VITE_RPC_URL, VITE_CHAIN_ID, VITE_CONTRACT_ADDRESS,
+// VITE_EXPLORER_URL) were written for. Pages builds (scripts/build-pages.sh) bake Sepolia values.
+const buildNetwork: NetworkMode = asMode(env.VITE_NETWORK) ?? "sepolia";
+
+// Precedence: ?net= (both ways) > VITE_NETWORK > host default.
+const mode: NetworkMode = asMode(params.get("net")) ?? asMode(env.VITE_NETWORK) ?? defaultMode;
+// Build-time values only apply when the page runs on the network they were built for,
+// so `?net=local` on a Sepolia build never points at the Sepolia contract or RPC.
+const fromBuild = mode === buildNetwork;
+const buildRpc = fromBuild ? (env.VITE_RPC_URL as string | undefined) : undefined;
+const buildChain = fromBuild && env.VITE_CHAIN_ID ? Number(env.VITE_CHAIN_ID) : undefined;
+const buildContract = fromBuild ? asAddress(env.VITE_CONTRACT_ADDRESS as string | undefined) : undefined;
+const buildExplorer = fromBuild ? (env.VITE_EXPLORER_URL as string | undefined) : undefined;
+
 export const config = {
-  mode: ((params.get("net") ?? env.VITE_NETWORK ?? defaultMode) as NetworkMode),
-  rpcUrl: "",
-  chainId: 0,
-  contractAddress: (params.get("contract") ?? (env.VITE_CONTRACT_ADDRESS as string | undefined) ?? "") as string,
-  explorerUrl: ((env.VITE_EXPLORER_URL as string | undefined) ?? "").replace(/\/$/, ""),
+  mode,
+  // Empty RPC URL on Sepolia = read through the injected wallet's provider.
+  rpcUrl: buildRpc ?? (mode === "local" ? "http://127.0.0.1:8545" : ""),
+  chainId: buildChain ?? (mode === "local" ? 31337 : 11155111),
+  // ?contract=0x... overrides the build-time default (VITE_CONTRACT_ADDRESS).
+  contractAddress: asAddress(params.get("contract")) ?? buildContract ?? "",
+  explorerUrl: (buildExplorer ?? (mode === "sepolia" ? "https://sepolia.etherscan.io" : "")).replace(/\/$/, ""),
   // Local mode only: which unlocked hardhat dev account this window plays as.
   localAccount: 0,
 };
-
-{
-  const local = config.mode === "local";
-  config.rpcUrl = (env.VITE_RPC_URL as string | undefined) ?? (local ? "http://127.0.0.1:8545" : "");
-  config.chainId = Number(env.VITE_CHAIN_ID ?? (local ? 31337 : 11155111));
-}
 
 // `?player=B` or `?account=1` selects the second dev account in local mode.
 {

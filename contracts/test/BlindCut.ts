@@ -107,6 +107,16 @@ function mockCrateByte(seed: number, index: number) {
   return createHash("sha256").update(`Blind Cut crates ${seed}/${index}`).digest()[0];
 }
 
+// Seed for the full-match test: grades 14,4,15,2,1,14 then 5,9,1,10,2,11.
+// Round 1 (Alice cuts 0b001011, Bob takes X) -> code 1; round 2 (Bob cuts 0b110100, Alice takes Y) -> code 2.
+const FULL_MATCH_SEED = 1009;
+const SEEDED_MATCH_RESULTS = [13, 14, 13];
+const FULL_MATCH_CODES = [1, 2] as const;
+const FULL_MATCH_SCORES = [
+  [1, 0],
+  [2, 0],
+] as const;
+
 describe("BlindCut (local FHEVM mock)", function () {
   before(function () {
     expect(network.name).to.equal("hardhat");
@@ -115,6 +125,27 @@ describe("BlindCut (local FHEVM mock)", function () {
 
   it("plays two rounds, verifies stored-handle proofs, and scores the swapped roles", async function () {
     const { alice, bob, observer, game } = await deployGame();
+    // Seeded deal: round 1 is a Cutter win (Alice), round 2 a Chooser win (Alice), so the
+    // swapped-role scoring path is the same on every run.
+    let draw = 0;
+    ethers.randomBytes.register((length) => {
+      if (length === 1) return Uint8Array.of(mockCrateByte(FULL_MATCH_SEED, draw++));
+      return ethers.randomBytes._(length);
+    });
+    try {
+      await playFullMatch(alice, bob, observer, game, () => draw);
+    } finally {
+      ethers.randomBytes.register(ethers.randomBytes._);
+    }
+  });
+
+  async function playFullMatch(
+    alice: HardhatEthersSigner,
+    bob: HardhatEthersSigner,
+    observer: HardhatEthersSigner,
+    game: BlindCut,
+    draws: () => number,
+  ) {
     const deployment = game.deploymentTransaction();
     if (!deployment) throw new Error("Missing deployment transaction");
     await mined(deployment, "deploy");
@@ -165,6 +196,10 @@ describe("BlindCut (local FHEVM mock)", function () {
       expect(new Set([...previousHandles, ...crates]).size).to.equal(6 * (round + 1));
       expect(crates).not.to.include(ethers.ZeroHash);
       const grades = await readCrates(game, crates, cutter, chooser);
+      expect(draws(), `draws after round ${round + 1}`).to.equal(6 * (round + 1));
+      expect(grades).to.deep.equal(
+        Array.from({ length: 6 }, (_, index) => mockCrateByte(FULL_MATCH_SEED, 6 * round + index) & 15),
+      );
       if (round === 1) {
         await rejects(peek(game, previousHandles[0], cutter), userDenied);
         await rejects(peek(game, previousHandles[3], chooser), userDenied);
@@ -185,6 +220,7 @@ describe("BlindCut (local FHEVM mock)", function () {
       await expectWrongPhase(game, id, Phase.Resolving);
 
       const code = reference(grades, mask, pickX);
+      expect(code, `round ${round + 1} outcome`).to.equal(FULL_MATCH_CODES[round]);
       const { clearValues, abiEncodedClearValues, decryptionProof } = await fhevm.publicDecrypt([outcomeHandle]);
       expect(clearValues).to.deep.equal({ [outcomeHandle]: BigInt(code) });
       expect(abiEncodedClearValues).to.equal(ethers.AbiCoder.defaultAbiCoder().encode(["uint8"], [code]));
@@ -219,6 +255,7 @@ describe("BlindCut (local FHEVM mock)", function () {
         timedOut: false,
         clearOutcome: BigInt(code),
       });
+      expect([scoreA, scoreB], `scores after round ${round + 1}`).to.deep.equal(FULL_MATCH_SCORES[round]);
       if (round === 1) {
         const winner = scoreA === scoreB ? ethers.ZeroAddress : scoreA > scoreB ? alice.address : bob.address;
         await expect(finalization).to.emit(game, "MatchCompleted").withArgs(id, winner, scoreA, scoreB);
@@ -227,7 +264,7 @@ describe("BlindCut (local FHEVM mock)", function () {
       prior = { code, proof: decryptionProof };
       previousHandles = crates;
     }
-  });
+  }
 
   it("keeps crates owner-only and both medians private before and after settlement", async function () {
     const { alice, bob, observer, game } = await deployGame();
@@ -519,6 +556,7 @@ describe("BlindCut (local FHEVM mock)", function () {
     let seed = 0;
     let draw = 0;
     const outcomes = [0, 0, 0];
+    const matchResults = [0, 0, 0];
     const proofByOutcome = new Map<number, { id: bigint; proof: string }>();
     const crossMatchRejections = new Set<number>();
     ethers.randomBytes.register((length) => {
@@ -530,6 +568,8 @@ describe("BlindCut (local FHEVM mock)", function () {
       for (const mask of SPLITS) {
         for (const pickX of [true, false]) {
           const id = await openMatch(game, alice);
+          let scoreA = 0;
+          let scoreB = 0;
           for (const [round, cutter, chooser] of [
             [0, alice, bob],
             [1, bob, alice],
@@ -560,7 +600,19 @@ describe("BlindCut (local FHEVM mock)", function () {
             proofByOutcome.set(expected, { id, proof: decryptionProof });
             await mined(await game.finalizeRound(id, expected, decryptionProof));
             ++outcomes[expected];
+            // Round 1: Alice cuts; round 2: Bob cuts. Code 1 = Cutter point, 2 = Chooser point.
+            if (expected !== 0) {
+              const cutterIsAlice = round === 0;
+              if ((expected === 1) === cutterIsAlice) ++scoreA;
+              else ++scoreB;
+            }
+            expectFields(await game.getMatch(id), {
+              scoreA: BigInt(scoreA),
+              scoreB: BigInt(scoreB),
+              phase: BigInt(round === 0 ? Phase.BetweenRounds : Phase.Completed),
+            });
           }
+          ++matchResults[scoreA > scoreB ? 0 : scoreB > scoreA ? 1 : 2];
         }
       }
     } finally {
@@ -569,6 +621,8 @@ describe("BlindCut (local FHEVM mock)", function () {
     expect(seed).to.equal(80);
     expect(crossMatchRejections.size).to.equal(3);
     expect(outcomes).to.deep.equal([9, 39, 32]);
+    // Match results over the 40 seeded matches: [Alice wins, Bob wins, draws].
+    expect(matchResults).to.deep.equal(SEEDED_MATCH_RESULTS);
     console.log(`    ${seed} seeds: ${outcomes[0]} ties, ${outcomes[1]} Cutter wins, ${outcomes[2]} Chooser wins`);
   });
 });

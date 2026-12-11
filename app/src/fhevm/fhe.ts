@@ -70,7 +70,9 @@ async function getAuth(inst: FhevmInstance, signer: Signer, contract: string): P
   const hit = authCache.get(key);
   if (hit) return hit;
   const kp = inst.generateKeypair();
-  const start = Math.floor(Date.now() / 1000);
+  // Backdate a minute: a wall clock slightly ahead of the KMS clock would otherwise get the
+  // request rejected as not yet valid.
+  const start = Math.floor(Date.now() / 1000) - 60;
   const days = 1;
   const eip712 = inst.createEIP712(kp.publicKey, [contract], start, days);
   const signature = await signer.signTypedData(
@@ -117,4 +119,37 @@ export async function publicDecrypt(handle: string): Promise<PublicProof> {
     abiEncodedClearValues: r.abiEncodedClearValues,
     decryptionProof: r.decryptionProof,
   };
+}
+
+// ---------- bounded retries ----------
+// A freshly dealt or freshly revealed handle can take a few seconds to reach the Zama
+// gateway on Sepolia (including the ACL grant, which reaches the gateway a little after the
+// block). Decrypt calls for handles the player is entitled to therefore retry with backoff;
+// only a wallet rejection fails at once. The ledger "peek" demo does not use this helper.
+export type RetryInfo = { attempt: number; max: number; waitMs: number; error: string };
+
+const PERMANENT = /user rejected|user denied|ACTION_REJECTED|\b4001\b/i;
+
+export async function withRetry<T>(what: string, fn: () => Promise<T>, onRetry?: (info: RetryInfo) => void): Promise<T> {
+  const local = config.mode === "local";
+  const max = local ? 3 : 5;
+  const baseMs = local ? 500 : 2000;
+  let lastMsg = "";
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const err = e as { shortMessage?: string; message?: string; code?: unknown };
+      lastMsg = err.shortMessage ?? err.message ?? String(e);
+      if (PERMANENT.test(`${lastMsg} ${String(err.code ?? "")}`)) throw e;
+      if (attempt >= max) break;
+      const waitMs = Math.round(baseMs * 2 ** (attempt - 1) * (0.85 + Math.random() * 0.3));
+      onRetry?.({ attempt: attempt + 1, max, waitMs, error: lastMsg });
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+  throw new Error(
+    `${what} did not succeed after ${max} attempts (last error: ${lastMsg}). ` +
+      "The gateway may still be processing this value; wait a few seconds and try again.",
+  );
 }
