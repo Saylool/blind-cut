@@ -1,4 +1,5 @@
 # BLIND CUT
+![BLIND CUT, six crates on a customs table](app/public/og.jpg)
 
 BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol).
 
