@@ -6,18 +6,13 @@ in Box Y. The Chooser takes one box and the Cutter receives the other. The highe
 roles swap for a fresh second deal, and the higher total wins the match. Equal medians earn zero points. Equal totals
 draw the match. The game has zero financial stakes.
 
-## Why FHEVM, why commit-reveal and VRF fail
+## Why FHEVM
 
-BLIND CUT gives the players disjoint views of six grades and one turn in each cut-and-choose role. The rules use crate
-allocation and the median of each box to determine a result. They require neither a card hand, a bluff call, hidden
-fleet positions, bidding, nor a guess. FHEVM computes both medians from the split views and opens only the comparison
-code. No crate grade or median is revealed on-chain, even after the match.
-
-Commitments can bind a grade, but ordinary commit-reveal requires a dealer or another private distribution protocol to
-give each player only their three grades. Verifying the two medians by revealing the commitments would publish all six
-grades and let a player block scoring by withholding a reveal. A public VRF seed would let both players compute all six
-grades before making a move. FHEVM combines encrypted randomness, per-player access and verifiable result-only
-settlement.
+Each player’s three grades must stay private from the opponent during and after the match. Ordinary commit-reveal
+settlement would disclose all six grades to verify the medians. Here the contract deals encrypted grades and grants
+each player decryption access to their own three crates. It computes both medians and their comparison on ciphertexts.
+Only the three-way outcome code is publicly decrypted. The split mask and box choice are public. Players have no
+grade-reveal step to withhold, and a timed proof window governs outcome settlement.
 
 ## Contract interface
 
