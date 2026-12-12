@@ -2,6 +2,7 @@
 // scripts/build-pages.sh for the public demo), overridden by URL params without a rebuild:
 //   ?net=sepolia | ?net=local    network (both ways, on any host)
 //   ?contract=0x...              contract address (default: VITE_CONTRACT_ADDRESS)
+//   ?watch=<matchId>             public spectator view
 // No secrets live here: only public RPC URL, chain id and contract address.
 
 export type NetworkMode = "local" | "sepolia";
@@ -13,6 +14,15 @@ const asMode = (v: string | null | undefined): NetworkMode | undefined =>
   v === "local" || v === "sepolia" ? v : undefined;
 const asAddress = (v: string | null | undefined): string | undefined =>
   v && /^0x[0-9a-fA-F]{40}$/.test(v) ? v : undefined;
+
+export function parseWatchId(value: string | null | undefined): bigint | null {
+  if (!value || !/^\d{1,78}$/.test(value)) return null;
+  const id = BigInt(value);
+  return id > 0n && id < 2n ** 256n ? id : null;
+}
+
+export const DEMO_MATCH_ID = parseWatchId(env.VITE_DEMO_MATCH_ID);
+export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
 // Without an explicit network, a page served from localhost talks to the local mock
 // node and any other host (the public GitHub Pages demo) targets Sepolia, so the
@@ -33,6 +43,7 @@ const buildRpc = fromBuild ? (env.VITE_RPC_URL as string | undefined) : undefine
 const buildChain = fromBuild && env.VITE_CHAIN_ID ? Number(env.VITE_CHAIN_ID) : undefined;
 const buildContract = fromBuild ? asAddress(env.VITE_CONTRACT_ADDRESS as string | undefined) : undefined;
 const buildExplorer = fromBuild ? (env.VITE_EXPLORER_URL as string | undefined) : undefined;
+const publicSepoliaRpc = "https://ethereum-sepolia-rpc.publicnode.com";
 
 export const config = {
   mode,
@@ -53,7 +64,14 @@ export const config = {
   config.localAccount = acct !== null ? Number(acct) : player === "B" ? 1 : 0;
 }
 
-export const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+export const spectatorRpcUrl = config.rpcUrl || publicSepoliaRpc;
+
+export function firstContractBlock(address: string): number {
+  // Sepolia deployment receipt: 0x7f534c10df43bbf0d0682bcad4d436635f816d421f8e12681f93d1011bda8403
+  return config.chainId === 11155111 && address.toLowerCase() === "0x348612ca852e7099fd283126778a380bfd5fc0fa"
+    ? 12_323_089
+    : 0;
+}
 
 export async function resolveContractAddress(): Promise<string> {
   if (config.contractAddress && config.contractAddress !== ZERO_ADDRESS) return config.contractAddress;

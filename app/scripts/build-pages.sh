@@ -3,6 +3,7 @@
 # Usage: app/scripts/build-pages.sh <contractAddress>
 #   PAGES_RPC_URL  optional public read RPC (baked into the public bundle, so never use a
 #                  URL that carries a private API key). Default: publicnode Sepolia.
+#   VITE_DEMO_MATCH_ID  optional finished Sepolia table number to link on the landing page.
 set -euo pipefail
 ADDR="${1:-}"
 if ! [[ "$ADDR" =~ ^0x[0-9a-fA-F]{40}$ ]]; then
@@ -21,6 +22,7 @@ VITE_CHAIN_ID=11155111 \
 VITE_CONTRACT_ADDRESS="$ADDR" \
 VITE_RPC_URL="${PAGES_RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}" \
 VITE_EXPLORER_URL="https://sepolia.etherscan.io" \
+VITE_DEMO_MATCH_ID="${VITE_DEMO_MATCH_ID:-}" \
   npm run --silent build
 
 grep -q -i "${ADDR#0x}" dist/assets/*.js || { echo "Contract address not found in the bundle; aborting." >&2; exit 1; }

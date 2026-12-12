@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useGame } from "./useGame";
 import { Phase } from "./contract/client";
 import { ChainLobby, Header, Inspector, Landing, SealedDrawer, Verdict, WaitingRoom, type View } from "./components/Screens";
 import { ChoosePanel, CrateStrip, MatchBar, TimeoutBar, PartitionBuilder, ResolvingPanel, WaitPanel } from "./components/Play";
 import { Practice } from "./components/Practice";
+import { Spectator } from "./components/Spectator";
+import { parseWatchId } from "./config";
 import { lidSound } from "./sfx";
 
 const params = new URLSearchParams(window.location.search);
@@ -11,6 +13,46 @@ const params = new URLSearchParams(window.location.search);
 const initialView: View = ["match", "player", "account", "net", "contract"].some((k) => params.has(k)) ? "chain" : params.get("view") === "practice" ? "practice" : "landing";
 
 export default function App() {
+  return params.has("watch") ? <WatchApp /> : <GameApp />;
+}
+
+function AppFrame({ view, header, mainRef, children, inspector, drawer }: {
+  view: View | "watch";
+  header: ReactNode;
+  mainRef?: Ref<HTMLElement>;
+  children: ReactNode;
+  inspector?: ReactNode;
+  drawer?: ReactNode;
+}) {
+  return (
+    <div className={`app view-${view} ${inspector ? "with-inspector" : ""}`}>
+      {header}
+      <div className="layout">
+        <main className="main" ref={mainRef}>{children}</main>
+        {inspector}
+      </div>
+      <footer className="disclaimer">
+        Built on Zama FHEVM for the Zama Developer Program Mainnet Season 5. Not audited, endorsed or operated by Zama. Sepolia testnet only; no real value.
+      </footer>
+      {drawer}
+    </div>
+  );
+}
+
+function WatchApp() {
+  const [sealedOpen, setSealedOpen] = useState(() => params.get("sealed") === "1");
+  return (
+    <AppFrame
+      view="watch"
+      header={<Header view="watch" goHome={() => window.location.assign(window.location.pathname)} openSealed={() => setSealedOpen(true)} />}
+      drawer={sealedOpen && <SealedDrawer onClose={() => setSealedOpen(false)} />}
+    >
+      <Spectator id={parseWatchId(params.get("watch"))} />
+    </AppFrame>
+  );
+}
+
+function GameApp() {
   const g = useGame();
   const [view, setView] = useState<View>(initialView);
   const [inspectorOpen, setInspectorOpen] = useState(() => params.get("inspector") === "1");
@@ -55,27 +97,26 @@ export default function App() {
 
   const showInspector = view === "chain" && inspectorOpen;
   return (
-    <div className={`app view-${view} ${showInspector ? "with-inspector" : ""}`}>
-      <Header g={g} view={view} go={setView} inspectorOpen={inspectorOpen} toggleInspector={() => setInspectorOpen((v) => !v)} openSealed={() => setSealedOpen(true)} />
-      <div className="layout">
-        <main className="main" ref={mainRef}>
-          {view === "chain" && g.error && (
-            <div className="slip note" data-testid="error" onClick={() => g.setError(null)} role="status">
-              <span>{g.error}</span>
-              <small>dismiss</small>
-            </div>
-          )}
-          {view === "chain" && g.busy && (
-            <div className="slip busy" data-testid="busy">
-              <span className="pencil-dots" aria-hidden />
-              {g.busy}…
-            </div>
-          )}
-          {body}
-        </main>
-        {showInspector && <Inspector g={g} onClose={() => setInspectorOpen(false)} />}
-      </div>
-      {sealedOpen && <SealedDrawer onClose={() => setSealedOpen(false)} />}
-    </div>
+    <AppFrame
+      view={view}
+      header={<Header g={g} view={view} goHome={() => setView("landing")} inspectorOpen={inspectorOpen} toggleInspector={() => setInspectorOpen((v) => !v)} openSealed={() => setSealedOpen(true)} />}
+      mainRef={mainRef}
+      inspector={showInspector && <Inspector g={g} onClose={() => setInspectorOpen(false)} />}
+      drawer={sealedOpen && <SealedDrawer onClose={() => setSealedOpen(false)} />}
+    >
+      {view === "chain" && g.error && (
+        <div className="slip note" data-testid="error" onClick={() => g.setError(null)} role="status">
+          <span>{g.error}</span>
+          <small>dismiss</small>
+        </div>
+      )}
+      {view === "chain" && g.busy && (
+        <div className="slip busy" data-testid="busy">
+          <span className="pencil-dots" aria-hidden />
+          {g.busy}…
+        </div>
+      )}
+      {body}
+    </AppFrame>
   );
 }

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { addressUrl, config, txUrl } from "../config";
+import { addressUrl, config, DEMO_MATCH_ID, txUrl } from "../config";
 import { isZeroHandle, maskToIdx, median3, Phase, PHASE_LABEL } from "../contract/client";
 import { roleIn, visibleSlots, type Game } from "../useGame";
 import { CrateArt, handlePrefix, shortHandle } from "./Crate";
@@ -12,11 +12,18 @@ export type View = "landing" | "practice" | "chain";
 const chainName = config.mode === "local" ? "local chain" : "Sepolia";
 
 // ---------- header ----------
-export function Header({ g, view, go, inspectorOpen, toggleInspector, openSealed }: { g: Game; view: View; go: (v: View) => void; inspectorOpen: boolean; toggleInspector: () => void; openSealed: () => void }) {
+export function Header({ g, view, goHome, inspectorOpen, toggleInspector, openSealed }: {
+  g?: Game;
+  view: View | "watch";
+  goHome: () => void;
+  inspectorOpen?: boolean;
+  toggleInspector?: () => void;
+  openSealed: () => void;
+}) {
   const [muted, setM] = useState(isMuted());
   return (
     <header className="topbar">
-      <button className="brand" onClick={() => go("landing")} title="Back to the table">
+      <button className="brand" onClick={goHome} title="Back to the table">
         <svg viewBox="0 0 48 36" width="44" height="33" aria-hidden>
           <rect x="3" y="9" width="42" height="24" className="logo-crate" />
           <rect x="1" y="5" width="46" height="6" className="logo-lid" />
@@ -25,7 +32,7 @@ export function Header({ g, view, go, inspectorOpen, toggleInspector, openSealed
         <span>BLIND CUT</span>
       </button>
       <nav className="top-right">
-        {view === "chain" && (
+        {view === "chain" && g && (
           <>
             <span className={`paper-tag net-${config.mode}`} data-testid="net-pill">
               {config.mode === "local" ? "local test chain" : "Sepolia test network"}
@@ -46,7 +53,7 @@ export function Header({ g, view, go, inspectorOpen, toggleInspector, openSealed
         <button className="btn ghost" data-testid="open-sealed" onClick={openSealed}>
           How it's sealed
         </button>
-        <button
+        {view !== "watch" && <button
           className="btn ghost quiet"
           aria-pressed={!muted}
           onClick={() => {
@@ -55,7 +62,7 @@ export function Header({ g, view, go, inspectorOpen, toggleInspector, openSealed
           }}
         >
           {muted ? "Sound off" : "Sound on"}
-        </button>
+        </button>}
       </nav>
     </header>
   );
@@ -92,6 +99,11 @@ export function Landing({ go }: { go: (v: View) => void }) {
           Play on {chainName} <span className="sub">two players · sealed for real</span>
         </button>
       </div>
+      {DEMO_MATCH_ID !== null && (
+        <a className="btn link" href={`?watch=${DEMO_MATCH_ID}&net=sepolia`} data-testid="watch-demo">
+          Watch a finished Sepolia match
+        </a>
+      )}
     </section>
   );
 }

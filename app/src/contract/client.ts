@@ -1,7 +1,7 @@
 // Typed BlindCut contract client. All ABI knowledge lives here; the UI only sees
 // MatchView / RoundView. The ABI JSON (./BlindCut.json) is synced from
 // ../contracts/abi/BlindCut.json by scripts/sync-abi.mjs.
-import { Contract, Interface, type Provider, type Signer, type TransactionReceipt, type Result } from "ethers";
+import { Contract, Interface, toBeHex, zeroPadValue, type Filter, type Provider, type Signer, type TransactionReceipt, type Result } from "ethers";
 import abiJson from "./BlindCut.json";
 
 export const blindCutInterface = new Interface(abiJson as never);
@@ -75,8 +75,13 @@ export class BlindCutClient {
     return BigInt(await this.read.nextMatchId());
   }
 
-  async getMatch(id: bigint): Promise<MatchView> {
-    const raw: Result = await this.read.getMatch(id);
+  matchEventFilter(id: bigint): Filter {
+    // Every BlindCut event has matchId as the first indexed parameter.
+    return { address: this.address, topics: [null, zeroPadValue(toBeHex(id), 32)] };
+  }
+
+  async getMatch(id: bigint, blockTag?: number): Promise<MatchView> {
+    const raw: Result = await this.read.getMatch(id, { blockTag });
     // Support both a tuple return (named outputs) and a single struct return.
     const r: Result = raw.length === 1 && typeof raw[0] === "object" && raw[0] !== null && "length" in raw[0] ? (raw[0] as Result) : raw;
     return {
@@ -93,8 +98,8 @@ export class BlindCutClient {
     };
   }
 
-  async getRound(id: bigint, roundIndex: number): Promise<RoundView> {
-    const raw: Result = await this.read.getRoundHandles(id, roundIndex);
+  async getRound(id: bigint, roundIndex: number, blockTag?: number): Promise<RoundView> {
+    const raw: Result = await this.read.getRoundHandles(id, roundIndex, { blockTag });
     const r: Result = raw;
     const crates = Array.from(pick<Result>(r, "crates", 0) as unknown as string[]).map(String);
     return {

@@ -1,7 +1,6 @@
 // Game state hook: connection, match polling, private decryption, actions, tx log.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toBeHex, zeroPadValue } from "ethers";
-import { connect, type Session } from "./chain";
+import { connect, nextPollDelay, type Session } from "./chain";
 import { config, resolveContractAddress } from "./config";
 import {
   BlindCutClient,
@@ -28,13 +27,6 @@ const AUTO_FINALIZE = new URLSearchParams(window.location.search).get("autofinal
 const LOCAL = config.mode === "local";
 const MATCH_POLL_MS = LOCAL ? 1500 : 6000;
 const LOBBY_POLL_MS = LOCAL ? 4000 : 15000;
-function nextDelay(base: number, failures: number): number {
-  const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
-  const backoff = Math.min(8, 2 ** failures);
-  const jitter = LOCAL ? 1 : 0.8 + Math.random() * 0.4;
-  return Math.min(60_000, Math.round(base * (hidden ? 4 : 1) * backoff * jitter));
-}
-
 const sameAddr = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 function readMatchParam(): bigint | null {
@@ -255,7 +247,7 @@ export function useGame() {
     let stopped = false;
     const poll = async () => {
       await client.nextMatchId().then(setNextMatchId).catch(() => {});
-      if (!stopped) timer = setTimeout(poll, nextDelay(LOBBY_POLL_MS, 0));
+      if (!stopped) timer = setTimeout(poll, nextPollDelay(LOBBY_POLL_MS, 0));
     };
     poll();
     return () => {
@@ -284,12 +276,12 @@ export function useGame() {
         inFlight = false;
         failures = ok ? 0 : failures + 1;
       }
-      if (!stopped) timer = setTimeout(tick, nextDelay(MATCH_POLL_MS, failures));
+      if (!stopped) timer = setTimeout(tick, nextPollDelay(MATCH_POLL_MS, failures));
     };
     tick();
 
     const provider = client.read.runner?.provider;
-    const filter = { address: contractAddress, topics: [null, zeroPadValue(toBeHex(matchId), 32)] };
+    const filter = client.matchEventFilter(matchId);
     const onEvent = () => void tick();
     provider?.on(filter, onEvent).catch(() => {});
     const onVisible = () => document.visibilityState === "visible" && void tick();
@@ -300,7 +292,7 @@ export function useGame() {
       provider?.off(filter, onEvent).catch(() => {});
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [client, matchId, contractAddress]);
+  }, [client, matchId]);
 
   const me = session?.address ?? "";
   const roundIndex = match?.roundIndex ?? 0;
