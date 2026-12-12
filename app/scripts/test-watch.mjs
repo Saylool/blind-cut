@@ -1,4 +1,4 @@
-// Run with node scripts/test-watch.mjs. Vite loads the app's TypeScript and ABI.
+// Run with npm run test:watch. Vite loads the app's TypeScript and ABI.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -123,14 +123,35 @@ test("keeps the contract and match filter when an RPC requires shorter log range
   const filter = client.matchEventFilter(7n);
   assert.equal(filter.address, contractAddress);
   assert.deepEqual(filter.topics, [null, `0x${"0".repeat(63)}7`]);
+  const rangeErrors = [
+    new Error("Exceeded maximum block range"),
+    { message: "Limit exceeded" },
+    { code: -32600, message: "Invalid request" },
+    { code: "UNKNOWN_ERROR", info: { error: { code: -32005, message: "Request rejected" } } },
+  ];
+  for (const error of rangeErrors) {
+    const provider = {
+      async getLogs({ fromBlock, toBlock, address, topics }) {
+        assert.equal(address, filter.address);
+        assert.deepEqual(topics, filter.topics);
+        if (toBlock - fromBlock > 1) throw error;
+        return [{ blockNumber: fromBlock }, { blockNumber: toBlock }];
+      },
+    };
+    assert.deepEqual((await readWatchLogs(provider, filter, 10, 13)).map((entry) => entry.blockNumber), [10, 11, 12, 13]);
+  }
+  await assert.rejects(readWatchLogs({ getLogs: async () => { throw new Error("rate limited"); } }, filter, 10, 13), /rate limited/);
+});
+
+test("scans history in contiguous windows of at most 50,000 blocks before any RPC rejection", async () => {
+  const calls = [];
   const provider = {
-    async getLogs({ fromBlock, toBlock, address, topics }) {
-      assert.equal(address, filter.address);
-      assert.deepEqual(topics, filter.topics);
-      if (toBlock - fromBlock > 1) throw new Error("Exceeded maximum block range");
-      return [{ blockNumber: fromBlock }, { blockNumber: toBlock }];
+    async getLogs({ fromBlock, toBlock }) {
+      calls.push([fromBlock, toBlock]);
+      return [{ blockNumber: fromBlock }];
     },
   };
-  assert.deepEqual((await readWatchLogs(provider, filter, 10, 13)).map((entry) => entry.blockNumber), [10, 11, 12, 13]);
-  await assert.rejects(readWatchLogs({ getLogs: async () => { throw new Error("rate limited"); } }, filter, 10, 13), /rate limited/);
+  const logs = await readWatchLogs(provider, {}, 10, 100_010);
+  assert.deepEqual(calls, [[10, 50_009], [50_010, 100_009], [100_010, 100_010]]);
+  assert.deepEqual(logs.map((entry) => entry.blockNumber), [10, 50_010, 100_010]);
 });

@@ -136,6 +136,7 @@ h1, h2, h3, h4, p { margin: 0; }
   font: 400 12px/1.35 var(--type);
   text-align: center;
 }
+.disclaimer-short { display: none; }
 .loading { padding: 80px; text-align: center; font-size: 18px; }
 .hint { color: var(--chalk-dim); font-size: 15px; line-height: 1.45; }
 .paper .hint { color: var(--ink-soft); }
@@ -544,6 +545,9 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 
 @media (max-width: 640px) {
+  .disclaimer { font: 400 11px/1.35 var(--text); }
+  .disclaimer-full { display: none; }
+  .disclaimer-short { display: inline; }
   .view-chain .main { padding-inline: 16px; }
   .view-chain .topbar { height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px; padding: 8px 16px; }
   .view-chain .top-right { flex-wrap: wrap; gap: 6px; }

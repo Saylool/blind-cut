@@ -90,7 +90,7 @@ export function Landing({ go }: { go: (v: View) => void }) {
         ))}
       </div>
       <h1 className="landing-line">Six sealed crates. You see three. One cuts, one chooses.</h1>
-      <p className="landing-sub">The higher middle grade wins. Zama FHEVM keeps every grade encrypted on chain; only the winner is revealed.</p>
+      <p className="landing-sub">The split, pick and round result (Cutter, Chooser or tie) are public. Zama FHEVM keeps grades and medians private.</p>
       <div className="landing-actions">
         <button className="btn cut big" data-testid="try-practice" onClick={() => go("practice")}>
           Try a round vs bot <span className="sub">practice · no wallet</span>
@@ -185,8 +185,7 @@ function PlayOnChain({ g, go }: { g: Game; go: (v: View) => void }) {
         <div className="form-head">Play on {chainName}</div>
         {!local && !g.session && g.matchId !== null && <p>You were invited to table {g.matchId.toString()}. Connect your wallet to join.</p>}
         <p>
-          The real game runs on {local ? "a local copy of the FHEVM chain" : "the Sepolia test network"}. The contract keeps every grade encrypted; your wallet can
-          open only your three crates, and only the winner of each round is ever made public.
+          Your wallet opens only your three crates. The split, pick and round result (Cutter, Chooser or tie) are public. Grades and medians stay private.
         </p>
         <ol className="steps-list">
           {steps.map((it, i) => (

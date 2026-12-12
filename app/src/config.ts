@@ -67,7 +67,8 @@ export const config = {
 export const spectatorRpcUrl = config.rpcUrl || publicSepoliaRpc;
 
 export function firstContractBlock(address: string, head: number): number {
-  // Sepolia deployment receipt: 0x7f534c10df43bbf0d0682bcad4d436635f816d421f8e12681f93d1011bda8403
+  // Block 12323089 comes from the Sepolia deployment transaction receipt:
+  // 0x7f534c10df43bbf0d0682bcad4d436635f816d421f8e12681f93d1011bda8403
   return config.chainId === 11155111 && address.toLowerCase() === "0x348612ca852e7099fd283126778a380bfd5fc0fa"
     ? 12_323_089
     : Math.max(0, head - 50_000);

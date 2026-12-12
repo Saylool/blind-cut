@@ -3,6 +3,7 @@ import { BlindCutClient, blindCutInterface, isZeroHandle, type MatchView, type R
 
 const ALL_LOTS_MASK = 0b111111;
 const OUTCOMES = ["Tie", "Cutter", "Chooser"] as const;
+const MAX_LOG_WINDOW = 50_000;
 
 export function watchRound(round: RoundView, index: number) {
   // The stored pick defaults to false (Box Y). Only a computed outcome proves a pick was made.
@@ -70,15 +71,28 @@ export function finalWatchResult(match: MatchView, transactions: readonly WatchT
 }
 
 export async function readWatchLogs(provider: Provider, filter: Filter, fromBlock: number, toBlock: number): Promise<Log[]> {
-  if (fromBlock > toBlock) return [];
+  const logs: Log[] = [];
+  for (let start = fromBlock; start <= toBlock; start += MAX_LOG_WINDOW) {
+    const end = Math.min(start + MAX_LOG_WINDOW - 1, toBlock);
+    logs.push(...await readLogWindow(provider, filter, start, end));
+  }
+  return logs;
+}
+
+async function readLogWindow(provider: Provider, filter: Filter, fromBlock: number, toBlock: number): Promise<Log[]> {
   try {
     return await provider.getLogs({ ...filter, fromBlock, toBlock });
   } catch (error) {
-    // Some public RPCs cap the block range of eth_getLogs. Split that range only when rejected for size.
-    if (fromBlock === toBlock || !/block.*range|range.*block|too many blocks|query returned more|response size/i.test(String(error))) throw error;
+    // Ethers puts the original JSON-RPC error under info.error.
+    const rpcError = error as { code?: unknown; message?: string; info?: { error?: { code?: unknown; message?: string } } } | null;
+    const code = rpcError?.info?.error?.code ?? rpcError?.code;
+    const message = rpcError?.info?.error?.message ?? rpcError?.message ?? String(error);
+    const rangeRejected = code === -32005 || code === -32600 ||
+      /block.*range|range.*block|too many blocks|query returned more|response size|limit exceeded/i.test(message);
+    if (fromBlock === toBlock || !rangeRejected) throw error;
     const middle = Math.floor((fromBlock + toBlock) / 2);
-    const earlier = await readWatchLogs(provider, filter, fromBlock, middle);
-    const later = await readWatchLogs(provider, filter, middle + 1, toBlock);
+    const earlier = await readLogWindow(provider, filter, fromBlock, middle);
+    const later = await readLogWindow(provider, filter, middle + 1, toBlock);
     return [...earlier, ...later];
   }
 }

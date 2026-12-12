@@ -61,7 +61,7 @@ to what the current wallet can read.
 
 Each player’s three grades must stay private from the opponent during and after the match. Ordinary commit-reveal settlement would open all six grades to check the medians. BLIND CUT deals grades with on-chain encrypted randomness (`FHE.randEuint8`) and gives each player decryption rights over their own three grades through the ACL. Decrypted grades go to the authorized client, with no trusted dealer or game server receiving them. For confidentiality, players trust Zama’s coprocessors for encrypted randomness and computation and its threshold KMS for decryption.
 
-The contract computes both medians and their comparison on ciphertexts. Only the three-way outcome code (tie, Cutter win or Chooser win) is publicly decrypted. The split mask and the Chooser’s pick are public. Players have no grade-reveal step to withhold, and timeouts handle missed turns or an expired outcome-proof window. See [contracts/README.md](contracts/README.md) for the full confidentiality model.
+The contract computes both medians and their comparison on ciphertexts. Only the three-way outcome code is publicly decrypted. It reveals which median was higher (Cutter or Chooser) or whether they tied. The split mask and the Chooser’s pick are public. Players have no grade-reveal step to withhold, and timeouts handle missed turns or an expired outcome-proof window. See [contracts/README.md](contracts/README.md) for the full confidentiality model.
 
 ## Repository layout
 
@@ -86,7 +86,7 @@ npm run deploy:local   # in a second terminal: deploys and writes public/local-d
 npm run dev            # http://localhost:5173  (add ?player=B in a second window for the opponent)
 ```
 
-`npm run sync-abi` copies the ABI from `contracts/abi/` into the app. `npm run e2e` and `npm run e2e:timeouts` run browser end-to-end scripts against the local chain and the built app (`npm run build && npx vite preview`, served at http://127.0.0.1:4173/blind-cut/; override with `APP_URL`). Run the timeout script after the main one, since it moves the chain clock.
+`npm run sync-abi` copies the ABI from `contracts/abi/` into the app. `npm run e2e` and `npm run e2e:timeouts` run browser end-to-end scripts against the local chain and the built app (`npm run build && npx vite preview`, served at http://127.0.0.1:4173/blind-cut/; override with `APP_URL`). Run the timeout script after the main one, since it moves the chain clock. `npm run test:watch` runs the spectator tests without a chain.
 
 ## Deploy
 
@@ -106,6 +106,7 @@ scripts/build-pages.sh <contractAddress>   # Sepolia build in app/dist; prints w
 Network selection at runtime: a page served from localhost uses the local mock chain and any other host uses Sepolia.
 URL parameters override both ways: `?net=sepolia`, `?net=local`, and `?contract=0x...` (default: the address baked in
 by `build-pages.sh` through `VITE_CONTRACT_ADDRESS`).
+`?watch=<tableId>` opens the wallet-free, read-only spectator view.
 
 ## Gas and HCU
 
@@ -131,6 +132,6 @@ The app bundles Big Shoulders Stencil Display, Libre Franklin and Courier Prime 
 
 ## Game balance FAQ
 
-**Does choosing have an edge?** In a [plaintext simulation](contracts/scripts/balance-sim.py) of 2 million rounds with fresh uniform grades and players optimizing their expected round result from their own view, the Chooser won 57.2%, the Cutter won 38.8% and 4.0% tied.
+**Does choosing have an edge?** In the “Uniform-prior best responses” scenario, the Chooser won 57.2%, the Cutter won 38.8% and 4.0% tied. In “Chooser updates prior from split; same Cutter”, the Chooser won 57.8%, the Cutter won 38.2% and 4.0% tied. Each scenario sampled 2 million rounds with fresh uniform grades. The simulation uses a one-step best-response heuristic. The equilibrium outcome is unknown. Reproduce the figures from the repository root with `python3 contracts/scripts/balance-sim.py` (needs numpy).
 
-**Why do matches draw so often?** Each player takes both roles, so the role edge cancels over a match. Draws are expected and accounted for 48.0% of simulated two-round matches. After the contest, we plan an encrypted tie-break that sums each player’s round median differences and reveals only the match winner from that calculation.
+**Why do matches draw so often?** Each player takes both roles, so the role edge cancels over a match. Draws are expected. They made up 48.0% of simulated two-round matches in “Uniform-prior best responses” and 48.1% in “Chooser updates prior from split; same Cutter”. After the contest, we plan an encrypted tie-break that sums each player’s round median differences and reveals only the match winner from that calculation.

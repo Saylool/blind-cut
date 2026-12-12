@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "preview": "vite preview",
     "e2e": "node scripts/e2e-local.mjs",
+    "test:watch": "node scripts/test-watch.mjs",
     "sync-abi": "node scripts/sync-abi.mjs",
     "chain": "bash scripts/local-chain.sh",
     "deploy:local": "node scripts/deploy-local.mjs",

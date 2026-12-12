@@ -56,18 +56,29 @@ export function useWatch(id: bigint | null) {
         reading = true;
         try {
           const head = await rpc.getBlockNumber();
-          const snapshot = await readWatchTable(client, matchId, head);
+          // Sepolia state and logs share a one-block confirmation buffer. Local automining can sit at the latest transaction indefinitely.
+          const snapshotBlock = config.mode === "local" ? head : Math.max(0, head - 1);
+          const snapshot = await readWatchTable(client, matchId, snapshotBlock).catch(async (error: unknown) => {
+            if (snapshotBlock === head || !isError(error, "CALL_EXCEPTION") || error.revert?.name !== "UnknownMatch") throw error;
+            // A table opened in the latest block will be readable on the next confirmed snapshot.
+            await client.getMatch(matchId, head);
+            return null;
+          });
           if (!active) return;
+          setError(null);
+          if (!snapshot) {
+            failures = 0;
+            return;
+          }
           const completed = snapshot.match.phase === Phase.Completed;
           if (completed) stopWatching();
           setTable(snapshot);
-          setError(null);
 
           try {
-            firstBlock ??= firstContractBlock(address, head);
+            firstBlock ??= firstContractBlock(address, snapshotBlock);
             // Re-read the last two blocks to accommodate recent reorganizations.
-            const fromBlock = lastLogBlock === undefined ? firstBlock : Math.max(firstBlock, Math.min(lastLogBlock - 1, head));
-            const newLogs = await readWatchLogs(rpc, filter, fromBlock, head);
+            const fromBlock = lastLogBlock === undefined ? firstBlock : Math.max(firstBlock, Math.min(lastLogBlock - 1, snapshotBlock));
+            const newLogs = await readWatchLogs(rpc, filter, fromBlock, snapshotBlock);
             if (!active) return;
             const updatedLogs = [...logs.filter((log) => log.blockNumber < fromBlock), ...newLogs];
             const history = watchTransactions(updatedLogs);
@@ -76,7 +87,7 @@ export function useWatch(id: bigint | null) {
               throw new Error("The RPC returned an incomplete event history.");
             }
             logs = updatedLogs;
-            lastLogBlock = head;
+            lastLogBlock = snapshotBlock;
             setTransactions(history);
             setHistoryError(false);
             failures = 0;
