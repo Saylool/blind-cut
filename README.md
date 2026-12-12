@@ -14,8 +14,8 @@ BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM]
 
 ## Deployment
 
-- Contract (Sepolia): TBD_CONTRACT_ADDRESS
-- Etherscan: TBD_ETHERSCAN_URL
+- Contract (Sepolia): [`0x348612cA852e7099FD283126778A380bFd5fc0FA`](https://sepolia.etherscan.io/address/0x348612cA852e7099FD283126778A380bFd5fc0FA) (deploy tx [`0x7f534c…8403`](https://sepolia.etherscan.io/tx/0x7f534c10df43bbf0d0682bcad4d436635f816d421f8e12681f93d1011bda8403), source verified on [Sourcify](https://repo.sourcify.dev/11155111/0x348612cA852e7099FD283126778A380bFd5fc0FA), full match)
+- Etherscan: https://sepolia.etherscan.io/address/0x348612cA852e7099FD283126778A380bFd5fc0FA#code
 - Live demo: https://saylool.github.io/blind-cut/
 - Demo video: TBD_VIDEO_URL
 - Live two-wallet match evidence: TBD_EVIDENCE
