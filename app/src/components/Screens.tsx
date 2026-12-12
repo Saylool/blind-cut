@@ -171,6 +171,7 @@ function PlayOnChain({ g, go }: { g: Game; go: (v: View) => void }) {
     <div className="chain-setup" data-testid="play-on-chain">
       <div className="paper setup-card">
         <div className="form-head">Play on {chainName}</div>
+        {!local && !g.session && g.matchId !== null && <p>You were invited to table {g.matchId.toString()}. Connect your wallet to join.</p>}
         <p>
           The real game runs on {local ? "a local copy of the FHEVM chain" : "the Sepolia test network"}. The contract keeps every grade encrypted; your wallet can
           open only your three crates, and only the winner of each round is ever made public.

@@ -28,7 +28,7 @@ export default function App() {
   let body;
   if (view === "landing") body = <Landing go={setView} />;
   else if (view === "practice") body = <Practice go={setView} />;
-  else if (g.matchId === null) body = <ChainLobby g={g} go={setView} />;
+  else if (g.matchId === null || !g.session || !g.contractAddress) body = <ChainLobby g={g} go={setView} />;
   else if (!m || (m.phase !== Phase.WaitingForOpponent && !g.round && m.phase !== Phase.Completed)) body = <div className="loading pencil">Fetching table {g.matchId.toString()}…</div>;
   else if (m.phase === Phase.WaitingForOpponent) body = <WaitingRoom g={g} />;
   else
