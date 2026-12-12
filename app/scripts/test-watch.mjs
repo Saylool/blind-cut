@@ -1,9 +1,11 @@
 // Run with node scripts/test-watch.mjs. Vite loads the app's TypeScript and ABI.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 const vite = await createServer({
+  root: fileURLToPath(new URL("../", import.meta.url)),
   configFile: false,
   optimizeDeps: { noDiscovery: true },
   server: { middlewareMode: true, ws: false, watch: null },
@@ -91,6 +93,13 @@ test("reads a public snapshot through the ABI with a signer-free contract client
   assert.equal(snapshot.match.phase, Phase.Resolving);
   assert.equal(snapshot.rounds[0].picked, "Y");
   assert.equal(snapshot.rounds[0].outcome, null);
+});
+
+test("labels the result of a joined match that ended by an expired deadline", () => {
+  const match = { playerB: addressB, scoreA: 1, scoreB: 0 };
+  const history = [{ events: ["MatchExpired", "MatchCompleted"] }];
+  assert.equal(finalWatchResult(match, history), "Player A wins (ended by expired deadline)");
+  assert.equal(finalWatchResult({ ...match, scoreB: 1 }, history), "Match tied (ended by expired deadline)");
 });
 
 test("decodes ABI events in chain order and groups the closing events by transaction", () => {

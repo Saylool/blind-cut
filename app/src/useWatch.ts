@@ -33,23 +33,20 @@ export function useWatch(id: bigint | null) {
       provider = rpc;
       const client = new BlindCutClient(address, rpc, null);
       const filter = client.matchEventFilter(matchId);
-      const firstBlock = firstContractBlock(address);
-      let lastLogBlock = firstBlock;
+      let firstBlock: number | undefined;
+      let lastLogBlock: number | undefined;
       let logs: Log[] = [];
       let timer: ReturnType<typeof setTimeout> | undefined;
-      let subscribed = false;
       let done = false;
       let reading = false;
       let failures = 0;
 
-      const onEvent = () => void refresh();
       const onVisible = () => {
         if (document.visibilityState === "visible") void refresh();
       };
       stopWatching = () => {
         done = true;
         clearTimeout(timer);
-        if (subscribed) void rpc.off(filter, onEvent).catch(() => {});
         document.removeEventListener("visibilitychange", onVisible);
       };
 
@@ -66,17 +63,10 @@ export function useWatch(id: bigint | null) {
           setTable(snapshot);
           setError(null);
 
-          if (!done && !subscribed) {
-            subscribed = true;
-            void rpc.on(filter, onEvent).then(() => {
-              if (done) return rpc.off(filter, onEvent);
-            }).catch(() => {});
-            document.addEventListener("visibilitychange", onVisible);
-          }
-
           try {
+            firstBlock ??= firstContractBlock(address, head);
             // Re-read the last two blocks to accommodate recent reorganizations.
-            const fromBlock = Math.max(firstBlock, Math.min(lastLogBlock - 1, head));
+            const fromBlock = lastLogBlock === undefined ? firstBlock : Math.max(firstBlock, Math.min(lastLogBlock - 1, head));
             const newLogs = await readWatchLogs(rpc, filter, fromBlock, head);
             if (!active) return;
             const updatedLogs = [...logs.filter((log) => log.blockNumber < fromBlock), ...newLogs];
@@ -110,6 +100,7 @@ export function useWatch(id: bigint | null) {
         }
       }
 
+      document.addEventListener("visibilitychange", onVisible);
       void refresh();
     }
 

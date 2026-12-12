@@ -65,8 +65,8 @@ export function watchTxLabel(tx: WatchTx): string {
 export function finalWatchResult(match: MatchView, transactions: readonly WatchTx[]): string {
   const expired = transactions.some((tx) => tx.events.includes("MatchExpired"));
   if (isZeroHandle(match.playerB)) return expired ? "Table expired before play" : "Table closed before play";
-  if (match.scoreA === match.scoreB) return "Match tied";
-  return match.scoreA > match.scoreB ? "Player A wins" : "Player B wins";
+  const result = match.scoreA === match.scoreB ? "Match tied" : match.scoreA > match.scoreB ? "Player A wins" : "Player B wins";
+  return expired ? `${result} (ended by expired deadline)` : result;
 }
 
 export async function readWatchLogs(provider: Provider, filter: Filter, fromBlock: number, toBlock: number): Promise<Log[]> {

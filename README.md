@@ -1,5 +1,5 @@
 # BLIND CUT
-![BLIND CUT, six crates on a customs table](app/public/og.jpg)
+![Live Sepolia landing page](app/shots/live/live-landing.png)
 
 BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol).
 
@@ -11,7 +11,7 @@ Built for the Zama Developer Program Mainnet Season 5. Not audited, endorsed or 
 - Live two-wallet match evidence (Sepolia transaction list): TBD_EVIDENCE
 - Demo video: TBD_VIDEO_URL
 
-<!-- TODO before submit: live match evidence, spectator link, video URL, X post URL -->
+<!-- TODO before submit: live match evidence, spectator link, video URL, X post URL, rebuild Pages with VITE_DEMO_MATCH_ID=<id> -->
 
 **Try it against a bot.** Open the [demo](https://saylool.github.io/blind-cut/), choose **Try a round vs bot**, and click **Lift my lids**. Click three crates to fill Box X, then click **Lock the split** to see the bot’s pick and the round verdict. Practice needs no wallet.
 
@@ -46,7 +46,6 @@ to what the current wallet can read.
 
 ## Screenshots
 
-![Live Sepolia landing page](app/shots/live/live-landing.png)
 ![Live Sepolia wallet setup](app/shots/live/live-sepolia-setup.png)
 
 ![Practice split against the bot](app/shots/polish/1280-2-split.png)
@@ -60,7 +59,7 @@ to what the current wallet can read.
 
 ## Why FHEVM
 
-Each player’s three grades must stay private from the opponent during and after the match. Ordinary commit-reveal settlement would open all six grades to check the medians. BLIND CUT deals grades with on-chain encrypted randomness (`FHE.randEuint8`) and gives each player decryption rights over their own three grades through the ACL. Decrypted grades go to the authorized client, with no trusted dealer or game server receiving them.
+Each player’s three grades must stay private from the opponent during and after the match. Ordinary commit-reveal settlement would open all six grades to check the medians. BLIND CUT deals grades with on-chain encrypted randomness (`FHE.randEuint8`) and gives each player decryption rights over their own three grades through the ACL. Decrypted grades go to the authorized client, with no trusted dealer or game server receiving them. For confidentiality, players trust Zama’s coprocessors for encrypted randomness and computation and its threshold KMS for decryption.
 
 The contract computes both medians and their comparison on ciphertexts. Only the three-way outcome code (tie, Cutter win or Chooser win) is publicly decrypted. The split mask and the Chooser’s pick are public. Players have no grade-reveal step to withhold, and timeouts handle missed turns or an expired outcome-proof window. See [contracts/README.md](contracts/README.md) for the full confidentiality model.
 
@@ -128,10 +127,10 @@ reference after the change.
 
 MIT, see [LICENSE](LICENSE). The contracts package derives from the Zama FHEVM Hardhat template and keeps its original BSD-3-Clause-Clear license in [contracts/LICENSE](contracts/LICENSE).
 
-The app bundles Big Shoulders Stencil Display, Libre Franklin and Courier Prime as self-hosted WOFF2 files under the SIL Open Font License 1.1, see [app/src/fonts/OFL.txt](app/src/fonts/OFL.txt). All crate and table art is hand-written SVG/CSS in this repository.
+The app bundles Big Shoulders Stencil Display, Libre Franklin and Courier Prime as self-hosted WOFF2 files under the SIL Open Font License 1.1, see [app/src/fonts/OFL.txt](app/src/fonts/OFL.txt). The crate and box art is hand-written SVG/CSS. The table and paper textures, landing backdrop, favicon set and social card were generated with Google Flow (Nano Banana) and edited through cropping, compression and a title overlay on the social card.
 
 ## Game balance FAQ
 
-**Does choosing have an edge?** In a plaintext simulation of 2 million rounds with fresh uniform grades and players optimizing their expected round result from their own view, the Chooser won 57.2%, the Cutter won 38.8% and 4.0% tied.
+**Does choosing have an edge?** In a [plaintext simulation](contracts/scripts/balance-sim.py) of 2 million rounds with fresh uniform grades and players optimizing their expected round result from their own view, the Chooser won 57.2%, the Cutter won 38.8% and 4.0% tied.
 
 **Why do matches draw so often?** Each player takes both roles, so the role edge cancels over a match. Draws are expected and accounted for 48.0% of simulated two-round matches. After the contest, we plan an encrypted tie-break that sums each player’s round median differences and reveals only the match winner from that calculation.

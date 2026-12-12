@@ -125,7 +125,7 @@ h1, h2, h3, h4, p { margin: 0; }
 .topbar .btn.ghost.on { background: var(--paper-texture), var(--paper); box-shadow: 0 0 0 2px var(--red), 0 2px 6px rgba(0, 0, 0, 0.4); }
 .topbar .btn.ghost.quiet { color: var(--ink-soft); }
 .layout { flex: 1; min-height: 0; display: flex; position: relative; }
-.main { flex: 1; min-width: 0; overflow: auto; padding: 20px 48px 26px; display: flex; flex-direction: column; gap: 16px; max-width: 1560px; margin: 0 auto; }
+.main { flex: 1; min-width: 0; overflow: auto; padding: 20px 48px 32px; display: flex; flex-direction: column; gap: 16px; max-width: 1560px; margin: 0 auto; }
 .with-inspector .main { margin: 0; padding-right: 30px; }
 .disclaimer {
   flex: none;
@@ -496,8 +496,8 @@ h1, h2, h3, h4, p { margin: 0; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* shorter screens (e.g. 1366x768): tighten the table so a round still fits without scrolling */
-@media (max-height: 820px) {
+/* Shorter screens: leave room for the disclaimer below the scrolling table. */
+@media (max-height: 850px) {
   .main { padding-top: 12px; gap: 10px; }
   .scoreboard { min-height: 58px; padding: 4px 22px; border-width: 5px; }
   .sb-player b { font-size: 36px; }
@@ -541,6 +541,15 @@ h1, h2, h3, h4, p { margin: 0; }
   .landing-crates { gap: 20px; }
   .landing-row { gap: 10px; }
   .landing-crate { width: clamp(72px, 12vw, 142px); }
+}
+
+@media (max-width: 640px) {
+  .view-chain .main { padding-inline: 16px; }
+  .view-chain .topbar { height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px; padding: 8px 16px; }
+  .view-chain .top-right { flex-wrap: wrap; gap: 6px; }
+  .chain-setup { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .setup-card, .setup-side { padding: 20px; transform: none; }
+  .setup-side { margin-top: 0; }
 }
 
 @media (max-width: 620px) {
