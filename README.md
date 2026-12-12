@@ -2,8 +2,11 @@
 
 ## For judges
 
-BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol) for the Zama Mainnet Season 5 Confidential Gaming contest.\
-**Try it in 30 seconds:** Open the [demo](https://saylool.github.io/blind-cut/), choose **Try a round vs bot**, then **Lift my lids**. The browser practice mode needs no wallet.<br>**Play the real game:** Choose **Play on Sepolia** and connect a Sepolia wallet. Open a table and send the invite to an opponent with their own Sepolia wallet.
+BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol) for the Zama Mainnet Season 5 Confidential Gaming contest.
+
+**Try it in 30 seconds.** Open the [demo](https://saylool.github.io/blind-cut/), choose **Try a round vs bot**, and click **Lift my lids**. Click three crates to fill Box X, then click **Lock the split** to see the bot’s pick and the round verdict. Practice needs no wallet.
+
+**Play the real game.** Choose **Play on Sepolia** and connect a Sepolia wallet. Open a table and send the invite to an opponent with their own Sepolia wallet.
 
 - **Encrypted deal.** The contract generates crate grades with `FHE.randEuint8`.
 - **Per-player ACL.** Each player can decrypt only their own three crates in each round.
@@ -40,12 +43,14 @@ to what the current wallet can read.
 
 ## Screenshots
 
-![Landing with practice and Sepolia entry points](app/shots/redesign/after-landing.png)
-![Practice split against the bot](app/shots/redesign/after-practice.png)
-![Sepolia connection screen](app/shots/redesign/after-play-on-sepolia.png)
-![Chooser picking a box](app/shots/redesign/after-table-mid-round.png)
-![Round verdict and match result](app/shots/redesign/after-verdict.png)
-![Ledger with private visibility and a public outcome](app/shots/redesign/after-inspector.png)
+Screenshots showing **Play on local chain** were captured on the local test chain.
+
+![Landing with practice and local-chain entry points](app/shots/polish/1280-0-landing.png)
+![Practice split against the bot](app/shots/polish/1280-2-split.png)
+![Local-chain lobby](app/shots/01-lobby.png)
+![Chooser picking a box](app/shots/08-chooser-pick.png)
+![Match result after both rounds](app/shots/14-match-result-A.png)
+![Ledger with private visibility and a public outcome](app/shots/16-final-inspector-txs.png)
 
 ## Why FHEVM
 

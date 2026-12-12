@@ -1,5 +1,5 @@
 // "Try a round vs bot": the same rules, played in plaintext in the browser.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { BoxesView, ChooseBoard, SplitBoard, Stamp, TableSides, type CrateFor } from "./Board";
 import { Scoreboard } from "./Play";
 import type { View } from "./Screens";
@@ -10,7 +10,7 @@ import { lidSound } from "../sfx";
 type Phase = "look" | "split" | "bot-choose" | "choose" | "reveal" | "done";
 type Played = { round: number; youCut: boolean; outcome: 0 | 1 | 2 };
 
-export function Practice({ go }: { go: (v: View) => void }) {
+export function Practice({ go, mainRef }: { go: (v: View) => void; mainRef: RefObject<HTMLElement> }) {
   const [round, setRound] = useState(0);
   const [grades, setGrades] = useState<number[]>(deal);
   const [opened, setOpened] = useState<number[]>([]);
@@ -21,6 +21,9 @@ export function Practice({ go }: { go: (v: View) => void }) {
   const [played, setPlayed] = useState<Played[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
+  useLayoutEffect(() => {
+    if (phase === "reveal") mainRef.current?.scrollTo({ top: 0 });
+  }, [phase, mainRef]);
 
   const youCut = round === 0;
   const mySide = youCut ? CUTTER_SIDE : CHOOSER_SIDE;
@@ -154,7 +157,7 @@ export function Practice({ go }: { go: (v: View) => void }) {
             <h2>
               You cut. Split all six crates into two boxes of three.
             </h2>
-            <div className="hint">Click three crates to fill Box X, or drag three onto either box. The remaining crates fill the other box automatically. The bot picks first, so try to make both boxes look equally good from its side.</div>
+            <div className="hint">Click three crates to fill Box X, or drag three onto either box. The remaining crates fill the other box automatically. The bot then takes one box, so try to make both boxes look equally good from its side.</div>
           </div>
           <SplitBoard crateFor={crateFor} onLock={lock} />
         </section>

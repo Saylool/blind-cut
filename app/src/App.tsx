@@ -15,6 +15,7 @@ export default function App() {
   const [view, setView] = useState<View>(initialView);
   const [inspectorOpen, setInspectorOpen] = useState(() => params.get("inspector") === "1");
   const [sealedOpen, setSealedOpen] = useState(() => params.get("sealed") === "1");
+  const mainRef = useRef<HTMLElement>(null);
   const m = g.match;
 
   // A lid creaks whenever this wallet opens more of its crates.
@@ -27,7 +28,7 @@ export default function App() {
 
   let body;
   if (view === "landing") body = <Landing go={setView} />;
-  else if (view === "practice") body = <Practice go={setView} />;
+  else if (view === "practice") body = <Practice go={setView} mainRef={mainRef} />;
   else if (g.matchId === null || !g.session || !g.contractAddress) body = <ChainLobby g={g} go={setView} />;
   else if (!m || (m.phase !== Phase.WaitingForOpponent && !g.round && m.phase !== Phase.Completed)) body = <div className="loading pencil">Fetching table {g.matchId.toString()}…</div>;
   else if (m.phase === Phase.WaitingForOpponent) body = <WaitingRoom g={g} />;
@@ -57,7 +58,7 @@ export default function App() {
     <div className={`app view-${view} ${showInspector ? "with-inspector" : ""}`}>
       <Header g={g} view={view} go={setView} inspectorOpen={inspectorOpen} toggleInspector={() => setInspectorOpen((v) => !v)} openSealed={() => setSealedOpen(true)} />
       <div className="layout">
-        <main className="main">
+        <main className="main" ref={mainRef}>
           {view === "chain" && g.error && (
             <div className="slip note" data-testid="error" onClick={() => g.setError(null)} role="status">
               <span>{g.error}</span>

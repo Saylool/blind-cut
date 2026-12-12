@@ -509,10 +509,10 @@ h1, h2, h3, h4, p { margin: 0; }
   .view-landing .topbar, .view-practice .topbar { height: auto; min-height: 64px; flex-wrap: wrap; gap: 8px; padding-block: 8px; }
   .view-landing .brand, .view-practice .brand { gap: 6px; font-size: 26px; }
   .view-landing .top-right, .view-practice .top-right { gap: 6px; }
-  .landing { justify-content: flex-start; }
-  .landing-crates { flex-direction: column; align-items: center; gap: 14px; }
+  .landing { justify-content: flex-start; gap: 18px; }
+  .landing-crates { flex-direction: column; align-items: center; gap: 10px; }
   .landing-crates::after { display: none; }
-  .landing-crate { width: min(23vw, 118px); }
+  .landing-crate { width: min(21vw, 104px); }
   .landing-crate .tag { width: 90%; }
   .landing-actions { justify-content: center; gap: 12px; }
   .practice-slip { flex-wrap: wrap; gap: 6px 12px; }
