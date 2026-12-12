@@ -1,39 +1,41 @@
 # BLIND CUT
 
+BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol).
+
+Built for the Zama Developer Program Mainnet Season 5. Not audited, endorsed or operated by Zama. Sepolia testnet only; no real value.
+
 ## For judges
 
-BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol) for the Zama Mainnet Season 5 Confidential Gaming contest.
+- Watch a real two-wallet Sepolia match, no wallet needed: TBD_SPECTATOR_URL
+- Live two-wallet match evidence (Sepolia transaction list): TBD_EVIDENCE
+- Demo video: TBD_VIDEO_URL
 
-**Try it in 30 seconds.** Open the [demo](https://saylool.github.io/blind-cut/), choose **Try a round vs bot**, and click **Lift my lids**. Click three crates to fill Box X, then click **Lock the split** to see the bot’s pick and the round verdict. Practice needs no wallet.
+<!-- TODO before submit: live match evidence, spectator link, video URL, X post URL -->
 
-**Play the real game.** Choose **Play on Sepolia** and connect a Sepolia wallet. Open a table and send the invite to an opponent with their own Sepolia wallet.
+**Try it against a bot.** Open the [demo](https://saylool.github.io/blind-cut/), choose **Try a round vs bot**, and click **Lift my lids**. Click three crates to fill Box X, then click **Lock the split** to see the bot’s pick and the round verdict. Practice needs no wallet.
 
-- **Encrypted deal.** The contract generates crate grades with `FHE.randEuint8`.
-- **Per-player ACL.** Each player can decrypt only their own three crates in each round.
-- **Encrypted scoring.** The contract computes both medians homomorphically and publicly decrypts only the outcome code.
+**Play on Sepolia.** Connect a Sepolia wallet, open a table and send the invite to an opponent with their own Sepolia wallet.
 
 ## Deployment
 
 - Contract (Sepolia): [`0x348612cA852e7099FD283126778A380bFd5fc0FA`](https://sepolia.etherscan.io/address/0x348612cA852e7099FD283126778A380bFd5fc0FA) (deploy tx [`0x7f534c…8403`](https://sepolia.etherscan.io/tx/0x7f534c10df43bbf0d0682bcad4d436635f816d421f8e12681f93d1011bda8403), source verified on [Sourcify](https://repo.sourcify.dev/11155111/0x348612cA852e7099FD283126778A380bFd5fc0FA), full match)
 - Etherscan: https://sepolia.etherscan.io/address/0x348612cA852e7099FD283126778A380bFd5fc0FA#code
 - Live demo: https://saylool.github.io/blind-cut/
-- Demo video: TBD_VIDEO_URL
-- Live two-wallet match evidence: TBD_EVIDENCE
-
-The live match evidence is a list of Sepolia transaction hashes for the match.
 
 ## How it maps to the judging criteria
 
 - **Gameplay and UX** — The bot match teaches both roles, and the table shows each player which crates they can inspect.
 - **Confidentiality design** — Encrypted randomness, per-player access and homomorphic scoring keep grades and medians private.
 - **Fairness** — Players swap roles on a fresh deal. The contract enforces the split, the pick and the outcome.
-- **Functionality** — The end-to-end scripts exercise a full local FHEVM mock match and the timeout paths. Live Sepolia evidence belongs in Deployment.
+- **Functionality** — The end-to-end scripts exercise a full local FHEVM mock match and the timeout paths.
 - **Demo quality** — Wallet-free practice, a confidentiality walkthrough and the in-match ledger let judges see how the game works.
 - **Code quality** — Contract tests cover game rules and confidentiality, and the test suite checks the encrypted result against a plaintext reference.
 
 ## What it is
 
 Six crates carry encrypted grades in `[0, 15]`. In each round the Cutter privately sees crates 0-2 and the Chooser privately sees crates 3-5. The Cutter puts three crates in Box X (the other three go to Box Y). The Chooser takes one box and the Cutter gets the other. The box with the higher median wins a point. Roles swap for a freshly dealt second round, and the higher total wins the match. The game has zero financial stakes.
+
+**Example.** Box X has 3, 11, 7. Sorted as 3, 7, 11, its middle grade is **7**. Box Y has 14, 0, 9. Sorted as 0, 9, 14, its middle grade is **9**, so Box Y wins.
 
 The landing page offers two ways in. **Try a round vs bot** plays the same rules entirely in the browser in plaintext
 (labelled "practice, not encrypted"; no wallet needed). **Play on Sepolia** is the real two-player game on the contract;
@@ -43,10 +45,13 @@ to what the current wallet can read.
 
 ## Screenshots
 
-Screenshots showing **Play on local chain** were captured on the local test chain.
+![Live Sepolia landing page](app/shots/live/live-landing.png)
+![Live Sepolia wallet setup](app/shots/live/live-sepolia-setup.png)
 
-![Landing with practice and local-chain entry points](app/shots/polish/1280-0-landing.png)
 ![Practice split against the bot](app/shots/polish/1280-2-split.png)
+
+*End-to-end captures from the local test chain (same contract code).*
+
 ![Local-chain lobby](app/shots/01-lobby.png)
 ![Chooser picking a box](app/shots/08-chooser-pick.png)
 ![Match result after both rounds](app/shots/14-match-result-A.png)
@@ -54,7 +59,9 @@ Screenshots showing **Play on local chain** were captured on the local test chai
 
 ## Why FHEVM
 
-The players need disjoint private views of random grades, and the result must be computed from both views without revealing them. Commit-reveal needs a dealer to hand each player only their three grades, and revealing commitments to check the medians would publish all six grades and let a player stall by withholding a reveal. A public VRF seed would let both players compute every grade before moving. With FHEVM the contract deals encrypted randomness (`FHE.randEuint8`), grants each player decryption rights over only their half, computes both medians homomorphically, and publicly decrypts only the outcome code (tie / Cutter / Chooser). Grades and medians are never on-chain in plaintext. See [contracts/README.md](contracts/README.md) for the full confidentiality model.
+Each player’s three grades must stay private from the opponent during and after the match. Ordinary commit-reveal settlement would open all six grades to check the medians. BLIND CUT deals grades with on-chain encrypted randomness (`FHE.randEuint8`) and gives each player decryption rights over their own three grades through the ACL. Decrypted grades go to the authorized client, with no trusted dealer or game server receiving them.
+
+The contract computes both medians and their comparison on ciphertexts. Only the three-way outcome code (tie, Cutter win or Chooser win) is publicly decrypted. The split mask and the Chooser’s pick are public. Players have no grade-reveal step to withhold, and timeouts handle missed turns or an expired outcome-proof window. See [contracts/README.md](contracts/README.md) for the full confidentiality model.
 
 ## Repository layout
 
@@ -121,3 +128,9 @@ reference after the change.
 MIT, see [LICENSE](LICENSE). The contracts package derives from the Zama FHEVM Hardhat template and keeps its original BSD-3-Clause-Clear license in [contracts/LICENSE](contracts/LICENSE).
 
 The app bundles Big Shoulders Stencil Display, Libre Franklin and Courier Prime as self-hosted WOFF2 files under the SIL Open Font License 1.1, see [app/src/fonts/OFL.txt](app/src/fonts/OFL.txt). All crate and table art is hand-written SVG/CSS in this repository.
+
+## Game balance FAQ
+
+**Does choosing have an edge?** In a plaintext simulation of 2 million rounds with fresh uniform grades and players optimizing their expected round result from their own view, the Chooser won 57.2%, the Cutter won 38.8% and 4.0% tied.
+
+**Why do matches draw so often?** Each player takes both roles, so the role edge cancels over a match. Draws are expected and accounted for 48.0% of simulated two-round matches. After the contest, we plan an encrypted tie-break that sums each player’s round median differences and reveals only the match winner from that calculation.
