@@ -1,29 +1,51 @@
 # BLIND CUT
 
-A two-player confidential cut-and-choose game on [Zama FHEVM](https://docs.zama.org/protocol), built for the Zama Mainnet Season 5 Confidential Gaming contest.
+## For judges
 
-- Contract (Sepolia): not deployed yet. The address and its Etherscan link go on this line, printed by `app/scripts/build-pages.sh <address>` after deploy.
+BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol) for the Zama Mainnet Season 5 Confidential Gaming contest.\
+**Try it in 30 seconds:** Open the [demo](https://saylool.github.io/blind-cut/), choose **Try a round vs bot**, then **Lift my lids**. The browser practice mode needs no wallet.<br>**Play the real game:** Choose **Play on Sepolia** and connect a Sepolia wallet. Open a table and send the invite to an opponent with their own Sepolia wallet.
+
+- **Encrypted deal.** The contract generates crate grades with `FHE.randEuint8`.
+- **Per-player ACL.** Each player can decrypt only their own three crates in each round.
+- **Encrypted scoring.** The contract computes both medians homomorphically and publicly decrypts only the outcome code.
+
+## Deployment
+
+- Contract (Sepolia): TBD_CONTRACT_ADDRESS
+- Etherscan: TBD_ETHERSCAN_URL
 - Live demo: https://saylool.github.io/blind-cut/
+- Demo video: TBD_VIDEO_URL
+- Live two-wallet match evidence: TBD_EVIDENCE
+
+The live match evidence is a list of Sepolia transaction hashes for the match.
+
+## How it maps to the judging criteria
+
+- **Gameplay and UX** — The bot match teaches both roles, and the table shows each player which crates they can inspect.
+- **Confidentiality design** — Encrypted randomness, per-player access and homomorphic scoring keep grades and medians private.
+- **Fairness** — Players swap roles on a fresh deal. The contract enforces the split, the pick and the outcome.
+- **Functionality** — The end-to-end scripts exercise a full local FHEVM mock match and the timeout paths. Live Sepolia evidence belongs in Deployment.
+- **Demo quality** — Wallet-free practice, a confidentiality walkthrough and the in-match ledger let judges see how the game works.
+- **Code quality** — Contract tests cover game rules and confidentiality, and the test suite checks the encrypted result against a plaintext reference.
 
 ## What it is
 
 Six crates carry encrypted grades in `[0, 15]`. In each round the Cutter privately sees crates 0-2 and the Chooser privately sees crates 3-5. The Cutter puts three crates in Box X (the other three go to Box Y). The Chooser takes one box and the Cutter gets the other. The box with the higher median wins a point. Roles swap for a freshly dealt second round, and the higher total wins the match. The game has zero financial stakes.
-
-![The table](app/shots/redesign/after-landing.png)
-![Practice round vs bot](app/shots/redesign/after-practice.png)
-![Sealed table](app/shots/03-table-sealed-chooser.png)
-![Cutter view, decrypted](app/shots/04-cutter-view-decrypted.png)
-![Partition](app/shots/06-cutter-partition.png)
-![Chooser pick](app/shots/08-chooser-pick.png)
-![Round verdict](app/shots/10-round1-verdict-A.png)
-![Ledger: unauthorized peek rejected](app/shots/11-inspector-acl-peek-rejected.png)
-![Match result](app/shots/14-match-result-A.png)
 
 The landing page offers two ways in. **Try a round vs bot** plays the same rules entirely in the browser in plaintext
 (labelled "practice, not encrypted"; no wallet needed). **Play on Sepolia** is the real two-player game on the contract;
 without a wallet or a configured contract address it shows what is needed instead of an error. A "How it's sealed"
 drawer explains the confidentiality model in plain words, and in a match the ledger panel lists every on-chain value next
 to what the current wallet can read.
+
+## Screenshots
+
+![Landing with practice and Sepolia entry points](app/shots/redesign/after-landing.png)
+![Practice split against the bot](app/shots/redesign/after-practice.png)
+![Sepolia connection screen](app/shots/redesign/after-play-on-sepolia.png)
+![Chooser picking a box](app/shots/redesign/after-table-mid-round.png)
+![Round verdict and match result](app/shots/redesign/after-verdict.png)
+![Ledger with private visibility and a public outcome](app/shots/redesign/after-inspector.png)
 
 ## Why FHEVM
 

@@ -34,8 +34,9 @@ Check locally first: cd $APP_DIR && npx vite preview   ->  http://127.0.0.1:4173
 (the preview runs on localhost; the Sepolia build still targets Sepolia because VITE_NETWORK=sepolia)
 
 Nothing was pushed. After the owner's approval:
-  1. README: replace the "Contract (Sepolia)" line with
-       - Contract (Sepolia): [\`$ADDR\`](https://sepolia.etherscan.io/address/$ADDR#code)
+  1. README: fill in TBD_CONTRACT_ADDRESS and TBD_ETHERSCAN_URL:
+       - Contract (Sepolia): \`$ADDR\`
+       - Etherscan: https://sepolia.etherscan.io/address/$ADDR#code
      then commit on $BRANCH and push it:
        git -C $REPO_DIR push origin $BRANCH
   2. Publish app/dist to gh-pages (orphan branch, only the build):
