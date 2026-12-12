@@ -94,6 +94,9 @@ export function Practice({ go }: { go: (v: View) => void }) {
   };
 
   const last = played[played.length - 1];
+  const chooserBox = tookX ? "X" : "Y";
+  const cutterBox = tookX ? "Y" : "X";
+  const winningBox = last?.outcome === 1 ? cutterBox : last?.outcome === 2 ? chooserBox : null;
   const xs = maskToIdx(mask);
   const ys = ALL.filter((i) => !xs.includes(i));
 
@@ -125,13 +128,13 @@ export function Practice({ go }: { go: (v: View) => void }) {
           <div className="section-head">
             <h2>
               {youCut ? (
-<>You cut this round. Open your three crates first.</>
+                <>You cut this round. Open your three crates first.</>
               ) : (
-<>Roles swap: the bot cuts and you choose. Open your three crates.</>
+                <>Roles swap: the bot cuts and you choose. Open your three crates.</>
               )}
             </h2>
-            <button className="btn" data-testid="practice-open" onClick={openAll}>
-              Lift my lids
+            <button className="btn" data-testid="practice-open" onClick={openAll} disabled={allOpen}>
+              {allOpen ? "Your crates are open" : "Lift my lids"}
             </button>
             <div className="hint">
               {youCut
@@ -151,7 +154,7 @@ export function Practice({ go }: { go: (v: View) => void }) {
             <h2>
               You cut. Split all six crates into two boxes of three.
             </h2>
-            <div className="hint">Drag crates onto a box, or click them to fill Box X and then Box Y. The box with the higher middle grade wins, and the bot takes the box it likes, so make both boxes look alike from its side.</div>
+            <div className="hint">Click three crates to fill Box X, or drag three onto either box. The remaining crates fill the other box automatically. The bot picks first, so try to make both boxes look equally good from its side.</div>
           </div>
           <SplitBoard crateFor={crateFor} onLock={lock} />
         </section>
@@ -188,12 +191,15 @@ export function Practice({ go }: { go: (v: View) => void }) {
                 {last.outcome === 0 ? `ROUND ${round + 1} TIE` : (last.outcome === 1) === youCut ? `YOU WIN ROUND ${round + 1}` : `BOT WINS ROUND ${round + 1}`}
               </Stamp>
               <p className="verdict-note">
-                {youCut ? `The bot took Box ${tookX ? "X" : "Y"}, so you kept Box ${tookX ? "Y" : "X"}.` : `You took Box ${tookX ? "X" : "Y"}; the bot kept Box ${tookX ? "Y" : "X"}.`} Practice opens every crate
-                now so you can see why. On chain, the three you could not see stay sealed for good and only the winner is made public.
+                {youCut
+                  ? `The bot took Box ${chooserBox}. You kept Box ${cutterBox}.`
+                  : `You took Box ${chooserBox}. The bot kept Box ${cutterBox}.`}{" "}
+                {winningBox ? `Box ${winningBox} scores a point for the higher middle grade.` : "The middle grades are equal, so neither player scores."}{" "}
+                Practice reveals all six grades. On chain, only the outcome becomes public.
               </p>
             </div>
           </div>
-          <BoxesView mask={mask} crateFor={crateFor} picked={tookX ? "X" : "Y"} winner={last.outcome === 0 ? null : (last.outcome === 2) === tookX ? "X" : "Y"} />
+          <BoxesView mask={mask} crateFor={crateFor} picked={chooserBox} winner={winningBox} />
           <div className="cta-row">
             <button className="btn cut big" data-testid="practice-next" onClick={nextRound}>
               {round === 0 ? "Deal round 2 · swap roles" : "See the match result"}
