@@ -3,7 +3,7 @@
 
 BLIND CUT is a two-player confidential cut-and-choose game built on [Zama FHEVM](https://docs.zama.org/protocol).
 
-Built for the Zama Developer Program Mainnet Season 5. Not audited, endorsed or operated by Zama. Sepolia testnet only; no real value.
+Built for the Zama Developer Program Mainnet Season 5. This project is not audited, endorsed or operated by Zama. Use at your own risk. Sepolia testnet only; no real value.
 
 ## For judges
 

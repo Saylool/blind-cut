@@ -32,8 +32,8 @@ function AppFrame({ view, header, mainRef, children, inspector, drawer }: {
         {inspector}
       </div>
       <footer className="disclaimer">
-        <span className="disclaimer-full">Built on Zama FHEVM for the Zama Developer Program Mainnet Season 5. Not audited, endorsed or operated by Zama. Sepolia testnet only; no real value.</span>
-        <span className="disclaimer-short">Not affiliated with Zama · not audited · Sepolia testnet, no real value</span>
+        <span className="disclaimer-full">Built on Zama FHEVM for the Zama Developer Program Mainnet Season 5. This project is not audited, endorsed or operated by Zama. Use at your own risk. Sepolia testnet only; no real value.</span>
+        <span className="disclaimer-short">Not audited, endorsed or operated by Zama · use at your own risk</span>
       </footer>
       {drawer}
     </div>
